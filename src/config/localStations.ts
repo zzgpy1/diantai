@@ -58,6 +58,14 @@ CCTV奥林匹克伴音,https://piccpndali.v.myalicdn.com/audio/cctv16_2.m3u8
 人间卫视,https://5ddce30eb4b55.streamlock.net/bltvhd/bltv1/chunklist_w511254805.m3u8
 山东卫视伴音,https://piccpndali.v.myalicdn.com/audio/shandong_2.m3u8
 山西卫视伴音,https://piccpndali.v.myalicdn.com/audio/shan1xi_2.m3u8
+山西综合广播 FM90.4,https://livehhhttps.sxrtv.com/lsdream/LZirMiy/h3vhZgr.m3u8
+山西经济广播 FM95.8,https://livehhhttps.sxrtv.com/lsdream/ShhImpz/s2kihgI.m3u8
+山西健康之声 FM105.9,https://livehhhttps.sxrtv.com/lsdream/ZXd18m6/656gXg1.m3u8
+山西交通广播 FM88.0,https://livehhhttps.sxrtv.com/lsdream/E0fzoNN/p4ng0gz.m3u8
+山西农村广播 AM603,https://livehhhttps.sxrtv.com/lsdream/b76X89S/a72e7gX.m3u8
+山西文艺广播 FM101.5,https://livehhhttps.sxrtv.com/lsdream/fSd88q5/c40hSg8.m3u8
+山西音乐广播 FM94.0,https://livehhhttps.sxrtv.com/lsdream/B69dQ5S/389d6gm.m3u8
+山西故事广播 FM88.6,https://livehhhttps.sxrtv.com/lsdream/2qcOq3f/x5ffqgO.m3u8
 陕西卫视伴音,https://piccpndali.v.myalicdn.com/audio/shan3xi_2.m3u8
 四川卫视伴音,https://piccpndali.v.myalicdn.com/audio/sichuan_2.m3u8
 西藏卫视伴音,https://piccpndali.v.myalicdn.com/audio/xizang_2.m3u8
