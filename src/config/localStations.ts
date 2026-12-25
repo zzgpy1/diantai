@@ -1,5 +1,6 @@
 // src/config/localStations.ts
 import type { RadioStation } from '@/types/radio'
+import { qtfmLogos } from './stationLogos'
 
 // 原始数据（您提供的列表，每行格式：名称,URL）
 const rawData = `
@@ -422,7 +423,7 @@ CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 安徽小说评书广播,https://lhttp.qtfm.cn/live/1951/64k.mp3
 安康交通旅游音乐广播,https://lhttp-hw.qtfm.cn/live/5021862/64k.mp3
 安康综合广播,https://lhttp.qingting.fm/live/5021861/64k.mp3
-安庆农村广播,https://lhttp.qingting.fm/live/1966/64k.mp3
+安庆交通音乐广播,https://lhttp.qingting.fm/live/1966/64k.mp3
 安顺综合广播,https://lhttp.qingting.fm/live/5022203/64k.mp3
 安溪FM946茶频率,https://lhttp.qtfm.cn/live/5022135/64k.mp3
 安阳县Top Radio 88.1,https://lhttp-hw.qtfm.cn/live/20209339/64k.mp3
@@ -438,7 +439,7 @@ CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 宝鸡交通旅游广播,https://lhttp-hw.qtfm.cn/live/15318128/64k.mp3
 宝鸡综合广播,https://lhttp-hw.qtfm.cn/live/15318125/64k.mp3
 宝应人民广播电台,https://lhttp.qingting.fm/live/5022457/64k.mp3
-保定交通频道,https://lhttp.qtfm.cn/live/20168/64k.mp3
+FM104.8 保定民生广播,https://lhttp.qtfm.cn/live/20168/64k.mp3
 保定新闻频道,https://lhttp.qtfm.cn/live/5022440/64k.mp3
 保山综合广播,https://lhttp-hw.qtfm.cn/live/5022446/64k.mp3
 北碚综合广播·重庆嘉陵之声FM88.7,https://lhttp-hw.qtfm.cn/live/20211692/64k.mp3
@@ -453,11 +454,11 @@ CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 兵团二师铁门关综合广播,https://lhttp-hw.qtfm.cn/live/20211703/64k.mp3
 兵团七师胡杨河新闻综合广播,https://lhttp-hw.qtfm.cn/live/20500095/64k.mp3
 兵团之声,https://lhttp.qtfm.cn/live/5022410/64k.mp3
-沧州长书文艺广播,https://lhttp.qingting.fm/live/5021902/64k.mp3
-沧州综合广播,https://lhttp-hw.qtfm.cn/live/5021901/64k.mp3
+沧州音乐广播FM103.6,https://lhttp.qingting.fm/live/5021902/64k.mp3
+沧州新闻广播,https://lhttp-hw.qtfm.cn/live/5021901/64k.mp3
 苍溪人民广播电台,https://lhttp-hw.qtfm.cn/live/20500228/64k.mp3
 察布查尔人民广播电台,https://lhttp.qingting.fm/live/5022610/64k.mp3
-昌吉交通广播,https://lhttp.qtfm.cn/live/20440/64k.mp3
+新疆昌吉 FM103.3综合广播,https://lhttp.qtfm.cn/live/20440/64k.mp3
 常德交通广播,https://lhttp.qingting.fm/live/15318209/64k.mp3
 常德综合广播,https://lhttp.qingting.fm/live/15318208/64k.mp3
 常熟市融媒体中心综合广播,https://lhttp-hw.qtfm.cn/live/2791/64k.mp3
@@ -512,21 +513,21 @@ CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 定州融媒体中心综合广播,https://lhttp-hw.qtfm.cn/live/20211638/64k.mp3
 东港新东港广播,https://lhttp-hw.qtfm.cn/live/5022186/64k.mp3
 东海综合广播,https://lhttp-hw.qtfm.cn/live/20500220/64k.mp3
-东阳综合广播,https://lhttp.qtfm.cn/live/21181/64k.mp3
+东阳城市广播,https://lhttp.qtfm.cn/live/21181/64k.mp3
 东营交通音乐广播,https://lhttp.qingting.fm/live/20142/64k.mp3
 东营生活广播,https://lhttp.qingting.fm/live/20211580/64k.mp3
 东营综合广播,https://lhttp.qingting.fm/live/20144/64k.mp3
 动感调频FM94.3 沙湾人民广播电台综合广播,https://lhttp-hw.qtfm.cn/live/20500064/64k.mp3
 动听913（宣化区融媒体中心综合广播）,https://lhttp-hw.qtfm.cn/live/15318538/64k.mp3
 动听音乐台,https://lhttp-hw.qtfm.cn/live/5022107/64k.mp3
-都江堰935爱旅游,https://lhttp.qtfm.cn/live/20207773/64k.mp3
+怀旧金曲广播,https://lhttp.qtfm.cn/live/20207773/64k.mp3
 斗门人民广播电台,https://lhttp.qingting.fm/live/15318432/64k.mp3
 鄂州综合广播,https://lhttp.qingting.fm/live/21025/64k.mp3
 恩平人民广播电台,https://lhttp.qingting.fm/live/20701/64k.mp3
 恩施综合广播,https://lhttp.qingting.fm/live/5022718/64k.mp3
 肥乡广播电视台音乐广播,https://lhttp-hw.qtfm.cn/live/20500104/64k.mp3
 佛冈电台,https://lhttp-hw.qtfm.cn/live/15318379/64k.mp3
-福建都市生活广播,https://lhttp.qtfm.cn/live/1736/64k.mp3
+福建987私家车广播,https://lhttp.qtfm.cn/live/1736/64k.mp3
 福建海峡之声,https://lhttp-hw.qtfm.cn/live/1744/64k.mp3
 福建交通广播,https://lhttp.qtfm.cn/live/1733/64k.mp3
 福建经济广播,https://lhttp.qtfm.cn/live/1732/64k.mp3
@@ -560,7 +561,7 @@ CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 广州市番禺区广播电台,https://lhttp.qtfm.cn/live/20212427/64k.mp3
 广州新闻资讯广播台,https://lhttp.qingting.fm/live/4848/64k.mp3
 贵州交通广播,https://lhttp.qingting.fm/live/20057/64k.mp3
-桂林城市之声,https://lhttp.qingting.fm/live/1759/64k.mp3
+桂林新闻综合广播,https://lhttp.qingting.fm/live/1759/64k.mp3
 桂林旅游音乐广播,https://lhttp-hw.qtfm.cn/live/1760/64k.mp3
 桂林综合广播,https://lhttp-hw.qtfm.cn/live/1759/64k.mp3
 哈尔滨冰城融媒体电台,https://lhttp-hw.qtfm.cn/live/20212259/64k.mp3
@@ -624,7 +625,7 @@ CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 黄梅之声,https://lhttp-hw.qtfm.cn/live/5022280/64k.mp3
 黄山旅游广播,https://lhttp-hw.qtfm.cn/live/1969/64k.mp3
 黄山综合广播,https://lhttp-hw.qtfm.cn/live/1968/64k.mp3
-黄石经济广播,https://lhttp.qingting.fm/live/3964/64k.mp3
+黄石交通广播,https://lhttp.qingting.fm/live/3964/64k.mp3
 黄岩电台,https://lhttp-hw.qtfm.cn/live/5022671/64k.mp3
 辉县人民广播电台,https://lhttp.qingting.fm/live/20207782/64k.mp3
 惠州综合广播,https://lhttp.qtfm.cn/live/5016/64k.mp3
@@ -637,14 +638,14 @@ CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 济南都市广播,https://lhttp.qtfm.cn/live/5022333/64k.mp3
 济南故事广播,https://lhttp.qtfm.cn/live/1672/64k.mp3
 济南经济广播,https://lhttp.qtfm.cn/live/1668/64k.mp3
-济南文艺广播,https://lhttp.qingting.fm/live/1670/64k.mp3
+936私家车广播,https://lhttp.qingting.fm/live/1670/64k.mp3
 济南新闻综合广播,https://lhttp.qtfm.cn/live/1667/64k.mp3
 济南音乐广播,https://lhttp.qtfm.cn/live/1671/64k.mp3
 济宁交通文艺广播,https://lhttp.qtfm.cn/live/20087/64k.mp3
 济宁综合广播,https://lhttp.qingting.fm/live/4901/64k.mp3
 嘉兴对农广播 FM88.2,https://lhttp-hw.qtfm.cn/live/1136/64k.mp3
 嘉兴交通经济广播 FM92.2,https://lhttp-hw.qtfm.cn/live/1135/64k.mp3
-嘉兴新闻广播,https://lhttp.qingting.fm/live/1154/64k.mp3
+嘉兴综合广播,https://lhttp.qingting.fm/live/1154/64k.mp3
 嘉兴综合广播 FN104.1,https://lhttp-hw.qtfm.cn/live/1154/64k.mp3
 监利电台Jianli National Radio,https://lhttp.qtfm.cn/live/15318507/64k.mp3
 健康广播,https://lhttp-hw.qtfm.cn/live/20470/64k.mp3
@@ -673,7 +674,7 @@ CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 金乡综合广播,https://lhttp.qtfm.cn/live/20500085/64k.mp3
 晋城综合广播,https://lhttp.qtfm.cn/live/1188/64k.mp3
 荆门综合广播,https://lhttp-hw.qtfm.cn/live/20211577/64k.mp3
-荆州交通广播,https://lhttp.qtfm.cn/live/1312/64k.mp3
+荆州广播电视台90.1汽车广播,https://lhttp.qtfm.cn/live/1312/64k.mp3
 景德镇综合广播,https://lhttp.qtfm.cn/live/5022025/64k.mp3
 景县综合广播,https://lhttp.qtfm.cn/live/20500192/64k.mp3
 靖州综合广播,https://lhttp.qtfm.cn/live/20500011/64k.mp3
@@ -686,8 +687,8 @@ CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 开远人民广播电台,https://lhttp.qingting.fm/live/5022383/64k.mp3
 抗大之声,https://lhttp-hw.qtfm.cn/live/20500096/64k.mp3
 奎屯综合广播,https://lhttp.qtfm.cn/live/20500121/64k.mp3
-昆明城市管理广播,https://lhttp.qtfm.cn/live/1936/64k.mp3
-昆明老年广播,https://lhttp-hw.qtfm.cn/live/1937/64k.mp3
+FM954汽车音乐广播,https://lhttp.qtfm.cn/live/1936/64k.mp3
+FM105城市资讯,https://lhttp-hw.qtfm.cn/live/1937/64k.mp3
 昆明综合广播,https://lhttp.qtfm.cn/live/1934/64k.mp3
 昆山人民广播电台,https://lhttp-hw.qtfm.cn/live/20500128/64k.mp3
 拉萨综合广播,https://lhttp-hw.qtfm.cn/live/5022138/64k.mp3
@@ -699,12 +700,12 @@ CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 乐清人民广播电台,https://lhttp.qingting.fm/live/20204/64k.mp3
 乐山音乐交通广播,https://lhttp.qtfm.cn/live/4864/64k.mp3
 梨树北方交通之声,https://lhttp-hw.qtfm.cn/live/5022538/64k.mp3
-历城区融媒体中心综合广播,https://lhttp-hw.qtfm.cn/live/20500194/64k.mp3
+FM928历城音乐广播,https://lhttp-hw.qtfm.cn/live/20500194/64k.mp3
 利津县融媒体中心综合广播,https://lhttp-hw.qtfm.cn/live/20500138/64k.mp3
 凉山州综合广播,https://lhttp.qingting.fm/live/5022143/64k.mp3
 梁平融媒体中心综合广播,https://lhttp-hw.qtfm.cn/live/20211646/64k.mp3
 梁山广播电视台综合广播,https://lhttp-hw.qtfm.cn/live/20500235/64k.mp3
-辽宁广播电视台音乐广播,https://lhttp.qingting.fm/live/1101/64k.mp3
+沈阳交通广播FM98.6,https://lhttp.qingting.fm/live/1101/64k.mp3
 聊城交通广播,https://lhttp.qtfm.cn/live/5022263/64k.mp3
 聊城经济广播,https://lhttp.qtfm.cn/live/5022262/64k.mp3
 聊城综合广播,https://lhttp.qtfm.cn/live/5022264/64k.mp3
@@ -712,8 +713,8 @@ CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 临海人民广播电台,https://lhttp.qingting.fm/live/5022437/64k.mp3
 临朐人民广播电台,https://lhttp.qingting.fm/live/20500033/64k.mp3
 临沂交通旅游广播,https://lhttp.qtfm.cn/live/3993/64k.mp3
-临沂经济广播,https://lhttp.qtfm.cn/live/3994/64k.mp3
-临沂文艺广播,https://lhttp.qtfm.cn/live/3995/64k.mp3
+财富932私家车广播,https://lhttp.qtfm.cn/live/3994/64k.mp3
+都市101经济广播,https://lhttp.qtfm.cn/live/3995/64k.mp3
 临沂音乐科教广播,https://lhttp-hw.qtfm.cn/live/4017/64k.mp3
 临沂综合广播,https://lhttp.qtfm.cn/live/3992/64k.mp3
 凌源综合广播,https://lhttp-hw.qtfm.cn/live/15318298/64k.mp3
@@ -722,14 +723,14 @@ CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 六盘水综合广播,https://lhttp.qingting.fm/live/20211616/64k.mp3
 龙泉驿区龙泉人民广播电台,https://lhttp.qingting.fm/live/20207769/64k.mp3
 龙岩综合广播,https://lhttp-hw.qtfm.cn/live/20709/64k.mp3
-泸州对农经济生活广播,https://lhttp-hw.qtfm.cn/live/5021565/64k.mp3
-泸州综合广播,https://lhttp-hw.qtfm.cn/live/5021557/64k.mp3
+泸州音乐广播,https://lhttp-hw.qtfm.cn/live/5021565/64k.mp3
+泸州新闻广播,https://lhttp-hw.qtfm.cn/live/5021557/64k.mp3
 鹿泉区FM87.3犀牛电台,https://lhttp-hw.qtfm.cn/live/20211668/64k.mp3
 吕梁交通广播,https://lhttp-hw.qtfm.cn/live/4899/64k.mp3
 吕梁综合广播,https://lhttp-hw.qtfm.cn/live/4020/64k.mp3
-栾城怀旧金曲965,https://lhttp.qingting.fm/live/5022038/64k.mp3
+年代965经典音乐广播,https://lhttp.qingting.fm/live/5022038/64k.mp3
 洛阳交通广播,https://lhttp.qingting.fm/live/1227/64k.mp3
-洛阳文艺广播,https://lhttp-hw.qtfm.cn/live/20211321/64k.mp3
+洛阳城市993,https://lhttp-hw.qtfm.cn/live/20211321/64k.mp3
 洛阳音乐广播,https://lhttp.qingting.fm/live/1226/64k.mp3
 漯河交通广播mp3,https://lhttp-hw.qtfm.cn/live/5022452/64k.mp3
 漯河综合广播mp3,https://lhttp-hw.qtfm.cn/live/5022660/64k.mp3
@@ -741,7 +742,7 @@ CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 蒙阴广播,https://lhttp.qtfm.cn/live/15318571/64k.mp3
 米东广播电台（新疆990音乐广播）,https://lhttp-hw.qtfm.cn/live/21001/64k.mp3
 绵阳交通音乐广播,https://lhttp.qtfm.cn/live/4026/64k.mp3
-绵阳综合广播,https://lhttp.qtfm.cn/live/4024/64k.mp3
+绵阳新闻广播,https://lhttp.qtfm.cn/live/4024/64k.mp3
 闽侯综合广播,https://lhttp-hw.qtfm.cn/live/20500236/64k.mp3
 牟平广播电视台,https://lhttp.qtfm.cn/live/5022382/64k.mp3
 牡丹广播电视台,https://lhttp.qingting.fm/live/15318316/64k.mp3
@@ -754,10 +755,10 @@ CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 南川融媒体中心综合广播,https://lhttp-hw.qtfm.cn/live/15318405/64k.mp3
 南康广播电台,https://lhttp.qtfm.cn/live/5021869/64k.mp3
 南乐县广播节目,https://lhttp.qtfm.cn/live/20500136/64k.mp3
-南宁综合广播,https://lhttp.qtfm.cn/live/20358/64k.mp3
+南宁990新闻台,https://lhttp.qtfm.cn/live/20358/64k.mp3
 南通交通广播,https://lhttp.qtfm.cn/live/5021533/64k.mp3
-南通经济广播,https://lhttp.qtfm.cn/live/21327/64k.mp3
-南通生活广播,https://lhttp.qtfm.cn/live/21275/64k.mp3
+南通私家车广播,https://lhttp.qtfm.cn/live/21327/64k.mp3
+南通音乐广播,https://lhttp.qtfm.cn/live/21275/64k.mp3
 南阳交通音乐广播,https://lhttp.qingting.fm/live/1212/64k.mp3
 宁波经济广播,https://lhttp.qtfm.cn/live/1152/64k.mp3
 宁波综合广播,https://lhttp-hw.qtfm.cn/live/1138/64k.mp3
@@ -774,7 +775,7 @@ CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 萍乡新闻综合广播,https://lhttp-hw.qtfm.cn/live/5022409/64k.mp3
 泊头市广播电视台广播节目,https://lhttp.qtfm.cn/live/20500164/64k.mp3
 濮阳交通广播,https://lhttp.qtfm.cn/live/1233/64k.mp3
-濮阳综合广播,https://lhttp.qingting.fm/live/20207739/64k.mp3
+濮阳新闻广播,https://lhttp.qingting.fm/live/20207739/64k.mp3
 浦江人民广播电台,https://lhttp-hw.qtfm.cn/live/5021924/64k.mp3
 普洱交通广播,https://lhttp.qingting.fm/live/20212429/64k.mp3
 普洱综合广播,https://lhttp.qingting.fm/live/1938/64k.mp3
@@ -784,15 +785,15 @@ CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 黔西南旅游广播,https://lhttp-hw.qtfm.cn/live/5046/64k.mp3
 巧家新闻综合广播 白鹤之声,https://lhttp-hw.qtfm.cn/live/20211704/64k.mp3
 秦皇岛交通广播,https://lhttp.qingting.fm/live/20849/64k.mp3
-秦皇岛体育广播,https://lhttp-hw.qtfm.cn/live/20835/64k.mp3
+秦皇岛音乐广播,https://lhttp-hw.qtfm.cn/live/20835/64k.mp3
 青岛交通广播,https://lhttp.qingting.fm/live/1676/64k.mp3
 青岛经济广播,https://lhttp.qingting.fm/live/1674/64k.mp3
-青岛老年广播,https://lhttp.qingting.fm/live/4956/64k.mp3
+FM95.2青岛故事广播,https://lhttp.qingting.fm/live/4956/64k.mp3
 青岛音乐•体育广播,https://lhttp.qingting.fm/live/1677/64k.mp3
 青岛FM9.26,https://lhttp.qtfm.cn/live/20176/64k.mp3
 青海交通音乐广播 FM97.2,https://lhttp.qtfm.cn/live/5009/64k.mp3
 清晨音乐台,https://lhttp.qingting.fm/live/4915/64k.mp3
-清丰融媒广播 濮阳经典调频1038,https://lhttp.qingting.fm/live/5021461/64k.mp3
+濮阳好音乐1023,https://lhttp.qingting.fm/live/5021461/64k.mp3
 清远综合广播,https://lhttp.qingting.fm/live/15318668/64k.mp3
 清苑区105.8飞扬调频,https://lhttp.qingting.fm/live/5021803/64k.mp3
 庆云县融媒体中心综合广播,https://lhttp-hw.qtfm.cn/live/5022403/64k.mp3
@@ -858,8 +859,8 @@ CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 苏州生活广播,https://lhttp.qingting.fm/live/2801/64k.mp3
 苏州戏曲广播,https://lhttp.qingting.fm/live/20211622/64k.mp3
 苏州新闻广播,https://lhttp.qingting.fm/live/2808/64k.mp3
-宿迁新农村广播,https://lhttp.qingting.fm/live/21265/64k.mp3
-宿州文艺广播,https://lhttp-hw.qtfm.cn/live/5022400/64k.mp3
+宿迁汽车音乐台,https://lhttp.qingting.fm/live/21265/64k.mp3
+宿州交通音乐广播,https://lhttp-hw.qtfm.cn/live/5022400/64k.mp3
 宿州综合广播,https://lhttp-hw.qtfm.cn/live/5022399/64k.mp3
 濉溪综合广播,https://lhttp-hw.qtfm.cn/live/20500240/64k.mp3
 绥中综合广播,https://lhttp.qingting.fm/live/20211705/64k.mp3
@@ -881,7 +882,7 @@ CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 唐县经典913,https://lhttp-hw.qtfm.cn/live/20500222/64k.mp3
 滕州广播电视台,https://lhttp-hw.qtfm.cn/live/5022611/64k.mp3
 体坛速听,https://lhttp.qtfm.cn/live/20500171/64k.mp3
-天津新闻广播,https://lhttp-hw.qtfm.cn/live/5022134/64k.mp3
+三门峡综合广播,https://lhttp-hw.qtfm.cn/live/5022134/64k.mp3
 天门综合广播,https://lhttp.qtfm.cn/live/20500199/64k.mp3
 天水综合频道,https://lhttp.qtfm.cn/live/20460/64k.mp3
 天台人民广播电台,https://lhttp.qingting.fm/live/5022200/64k.mp3
@@ -890,14 +891,14 @@ CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 桐梓电台 综合广播,https://lhttp-hw.qtfm.cn/live/20212410/64k.mp3
 铜陵交通生活广播,https://lhttp-hw.qtfm.cn/live/21305/64k.mp3
 铜陵综合广播,https://lhttp.qingting.fm/live/21303/64k.mp3
-铜仁交通旅游广播,https://lhttp.qingting.fm/live/20211615/64k.mp3
+铜仁新闻综合广播,https://lhttp.qingting.fm/live/20211615/64k.mp3
 铜山县人民广播电台FM94.2,https://lhttp.qingting.fm/live/15318160/64k.mp3
 铜山综合广播 徐州经典音乐FM942,https://lhttp-hw.qtfm.cn/live/15318160/64k.mp3
 托峰明珠交通音乐·温宿人民广播电台,https://lhttp.qingting.fm/live/20207780/64k.mp3
 宛城都市音乐广播,https://lhttp.qingting.fm/live/5022725/64k.mp3
 万宁综合广播,https://lhttp-hw.qtfm.cn/live/20500237/64k.mp3
 万盛融媒体中心综合广播,https://lhttp-hw.qtfm.cn/live/15318480/64k.mp3
-威海综合广播,https://lhttp.qingting.fm/live/20669/64k.mp3
+威海新闻电台,https://lhttp.qingting.fm/live/20669/64k.mp3
 威宁综合广播,https://lhttp-hw.qtfm.cn/live/5022342/64k.mp3
 威远综合广播,https://lhttp-hw.qtfm.cn/live/20500102/64k.mp3
 潍坊交通广播,https://lhttp.qtfm.cn/live/4014/64k.mp3
@@ -909,7 +910,7 @@ CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 温州交通广播,https://lhttp.qingting.fm/live/1156/64k.mp3
 温州经济广播,https://lhttp.qtfm.cn/live/1157/64k.mp3
 温州音乐之声,https://lhttp.qtfm.cn/live/1149/64k.mp3
-温州综合广播,https://lhttp.qtfm.cn/live/1155/64k.mp3
+温州新闻广播,https://lhttp.qtfm.cn/live/1155/64k.mp3
 卧龙区台,https://lhttp.qtfm.cn/live/20500113/64k.mp3
 乌海交通音乐广播,https://lhttp.qingting.fm/live/15318704/64k.mp3
 乌海综合广播,https://lhttp.qingting.fm/live/15318706/64k.mp3
@@ -955,7 +956,7 @@ CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 新乡综合广播,https://lhttp.qtfm.cn/live/1228/64k.mp3
 新兴电台,https://lhttp.qingting.fm/live/20211602/64k.mp3
 新野综合广播 FM89.8,https://lhttp-hw.qtfm.cn/live/20500242/64k.mp3
-新余综合广播,https://lhttp-hw.qtfm.cn/live/20178/64k.mp3
+新余新闻广播,https://lhttp-hw.qtfm.cn/live/20178/64k.mp3
 信阳广播二套,https://lhttp.qtfm.cn/live/15318156/64k.mp3
 信阳平桥广播,https://lhttp.qingting.fm/live/15318156/64k.mp3
 信仰广播一套,https://lhttp.qtfm.cn/live/5021977/64k.mp3
@@ -983,11 +984,11 @@ CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 扬州经济音乐广播,https://lhttp.qingting.fm/live/2805/64k.mp3
 阳江综合广播,https://lhttp.qtfm.cn/live/15318429/64k.mp3
 阳泉交通广播,https://lhttp.qingting.fm/live/15318165/64k.mp3
-阳泉经济广播,https://lhttp.qingting.fm/live/20211652/64k.mp3
+阳泉最爱音乐台,https://lhttp.qingting.fm/live/20211652/64k.mp3
 阳泉综合广播,https://lhttp.qingting.fm/live/15318568/64k.mp3
 阳信广播电视台,https://lhttp.qtfm.cn/live/5021991/64k.mp3
 仪征人民广播电台,https://lhttp.qingting.fm/live/15318182/64k.mp3
-宜昌都市生活广播,https://lhttp.qingting.fm/live/20567/64k.mp3
+宜昌音乐广播,https://lhttp.qingting.fm/live/20567/64k.mp3
 宜昌新闻综合广播,https://lhttp.qingting.fm/live/20565/64k.mp3
 宜兴交通广播,https://lhttp.qingting.fm/live/3982/64k.mp3
 宜章综合广播,https://lhttp.qtfm.cn/live/15318691/64k.mp3
@@ -1006,7 +1007,7 @@ CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 尤溪综合广播,https://lhttp-hw.qtfm.cn/live/5022498/64k.mp3
 榆树综合广播,https://lhttp-hw.qtfm.cn/live/20500231/64k.mp3
 玉环综合广播,https://lhttp-hw.qtfm.cn/live/20212390/64k.mp3
-玉林综合广播,https://lhttp.qingting.fm/live/1762/64k.mp3
+978玉林城市电台,https://lhttp.qingting.fm/live/1762/64k.mp3
 玉溪交通旅游广播,https://lhttp.qingting.fm/live/20211563/64k.mp3
 玉溪新闻综合广播,https://lhttp.qingting.fm/live/5022031/64k.mp3
 垣曲人民广播电台,https://lhttp.qingting.fm/live/20500090/64k.mp3
@@ -1070,7 +1071,7 @@ CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 自贡文化旅游广播,https://lhttp.qtfm.cn/live/20529/64k.mp3
 自贡综合广播,https://lhttp.qtfm.cn/live/20207784/64k.mp3
 邹平市融媒体中心综合广播,https://lhttp-hw.qtfm.cn/live/5022097/64k.mp3
-遵义交通文艺广播,https://lhttp.qingting.fm/live/20741/64k.mp3
+遵义综合广播,https://lhttp.qingting.fm/live/20741/64k.mp3
 Alxa Chinese Radio,https://lhttp.qingting.fm/live/5022521/64k.mp3
 AsiaFM HD音乐台【HTTPS】,https://lhttp.qtfm.cn/live/15318341/64k.mp3
 AsiaFM亚洲经典台,https://lhttp.qingting.fm/live/5021912/64k.mp3
@@ -1161,13 +1162,17 @@ function parseLocalStations(): RadioStation[] {
       tags = tags.replace(/,$/, '')
     }
 
+    // 蜻蜓源的台按频道 id 查官方封面图；查不到的走首字色块
+    const qtId = url.match(/lhttp(?:-hw)?\.(?:qingting\.fm|qtfm\.cn)\/live\/(\d+)\//i)?.[1]
+    const favicon = (qtId && qtfmLogos[qtId]) || ''
+
     stations.push({
       stationuuid: `local_${url.replace(/[^a-zA-Z0-9]/g, '_')}`,
       name,
       url,
       url_resolved: url,
       homepage: '',
-      favicon: '',
+      favicon,
       tags,
       country: '中国',
       countrycode: 'CN',
