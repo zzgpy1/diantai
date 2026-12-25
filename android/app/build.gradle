@@ -8,9 +8,9 @@ android {
         applicationId "com.chinaradio.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        // 从环境变量读取版本号，若未设置则默认 2.0.3
-        versionName System.getenv("VERSION_NAME") ?: "2.0.3"
+        // versionCode 由 CI 按版本号换算注入（2.0.4 -> 20400），保证覆盖安装时递增
+        versionCode Integer.parseInt(System.getenv("VERSION_CODE") ?: "20400")
+        versionName System.getenv("VERSION_NAME") ?: "2.0.4"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -18,7 +18,7 @@ android {
         release {
             storeFile file(System.getenv("KEYSTORE_FILE") ?: "release.keystore")
             storePassword System.getenv("KEYSTORE_PASSWORD") ?: "your-store-password"
-            keyAlias System.getenv("KEY_ALIAS") ?: "globalradio"
+            keyAlias System.getenv("KEY_ALIAS") ?: "diantai"
             keyPassword System.getenv("KEY_PASSWORD") ?: "your-key-password"
             v1SigningEnabled true
             v2SigningEnabled true
