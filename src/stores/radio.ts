@@ -5,6 +5,7 @@ import type { RadioStation, Country, Language, Tag } from '@/types/radio'
 import { useToastStore } from './toast'
 import { localStations } from '@/config/localStations'
 import { probeStationUrls, probeInBatches, probeConfig, type ProbeStatus } from '@/utils/audioProbe'
+import { useHealthStore } from './health'
 
 // 省份 → 地级市列表（与之前相同，完整保留）
 const PROVINCE_CITIES: Record<string, string[]> = {
@@ -46,6 +47,9 @@ const PROVINCE_CITIES: Record<string, string[]> = {
 
 export const useRadioStore = defineStore('radio', () => {
   const toastStore = useToastStore()
+  const healthStore = useHealthStore()
+  /** 用户是否手动展开「被自动隐藏的无响应台」 */
+  const showHidden = ref(false)
   const stations = ref<RadioStation[]>([])
   const topStations = ref<RadioStation[]>([])
   const latestStations = ref<RadioStation[]>([])
@@ -178,6 +182,11 @@ export const useRadioStore = defineStore('radio', () => {
 
   const filteredStations = computed(() => {
     let filtered = stations.value
+    // 巡检判定无响应的先收起来（用户点「显示已隐藏」时才放出来）
+    const hidden = healthStore.hiddenUUIDs.value
+    if (!showHidden.value && hidden.size > 0) {
+      filtered = filtered.filter(s => !hidden.has(s.stationuuid))
+    }
     filtered = filtered.filter(s => s.countrycode === 'CN' || s.country.toLowerCase().includes('china'))
     if (searchQuery.value) {
       const q = searchQuery.value.toLowerCase().trim()
@@ -209,6 +218,10 @@ export const useRadioStore = defineStore('radio', () => {
     // 先在本地清单里同步过滤：不等任何境外接口，搜索框一敲就有结果
     const invalidUUIDs = getInvalidUUIDs()
     let localFiltered = localStations.filter(s => !invalidUUIDs.has(s.stationuuid))
+    const hidden = healthStore.hiddenUUIDs.value
+    if (!showHidden.value && hidden.size > 0) {
+      localFiltered = localFiltered.filter(s => !hidden.has(s.stationuuid))
+    }
     if (searchQuery.value) {
       const q = searchQuery.value.toLowerCase().trim()
       localFiltered = localFiltered.filter(s =>
@@ -285,11 +298,12 @@ export const useRadioStore = defineStore('radio', () => {
   const loadChinaStations = async () => {
     isLoading.value = true
     try {
-      // 271 台本地源全部实测可播，直接出列表；境外 API 只做后台补图标，不阻塞首屏
+      // 本地源全部实测可播，直接出列表；境外 API 只做后台补图标，不阻塞首屏
       chinaStations.value = buildLocalList()
     } finally {
       isLoading.value = false
-      scheduleProbe(chinaStations.value)
+      // 全量健康巡检放后台：只探到期的（新台必探、死台 3 小时后重探、活台 24 小时内不重复探）
+      void healthStore.sweep(chinaStations.value)
     }
     void enrichFromApi(chinaStations.value, { countrycode: 'CN', limit: 100, hidebroken: true })
   }
@@ -403,8 +417,9 @@ export const useRadioStore = defineStore('radio', () => {
   }
 
   const clearInvalid = () => {
-    // 清掉全部临时标记，让所有台重新参与预检
+    // 清掉全部临时标记与巡检记录，让所有台重新参与检测
     probeMap.value = {}
+    healthStore.resetAll()
     loadChinaStations()
     loadTopStations()
     loadLatestStations()
@@ -442,6 +457,15 @@ export const useRadioStore = defineStore('radio', () => {
     resetSearch,
     markInvalid,
     clearInvalid,
+    // 无响应自动隐藏 / 恢复
+    showHidden,
+    hiddenCount: computed(() => healthStore.hiddenCount.value),
+    hiddenUUIDs: computed(() => healthStore.hiddenUUIDs.value),
+    healthRunning: computed(() => healthStore.running.value),
+    healthChecked: computed(() => healthStore.checkedInRound.value),
+    healthTotal: computed(() => healthStore.roundTotal.value),
+    healthAborted: computed(() => healthStore.abortedByNetwork.value),
+    recheckStation: (station: RadioStation) => healthStore.recheck(station),
     probeMap,
     probing,
     probeList,

@@ -63,6 +63,7 @@ import { usePlayerStore } from '@/stores/player'
 import { useRadioStore } from '@/stores/radio'
 import { useFavoritesStore } from '@/stores/favorites'
 import { useToastStore } from '@/stores/toast'
+import { useHealthStore } from '@/stores/health'
 import type { RadioStation } from '@/types/radio'
 import { PlayIcon, PauseIcon, HeartIcon } from '@heroicons/vue/24/outline'
 
@@ -71,6 +72,7 @@ const props = defineProps<{ station: RadioStation }>()
 const router = useRouter()
 const playerStore = usePlayerStore()
 const radioStore = useRadioStore()
+const healthStore = useHealthStore()
 const favoritesStore = useFavoritesStore()
 const toastStore = useToastStore()
 
@@ -84,8 +86,15 @@ const isCurrent = computed(
   () => playerStore.currentStation?.stationuuid === props.station.stationuuid
 )
 
-// 后台预检：dead 表示这条流当前连不上，标灰禁点
-const probeStatus = computed(() => radioStore.getProbeStatus(props.station.stationuuid))
+// 后台巡检：dead 表示这条流当前连不上，标灰禁点。
+// 先认持久化的巡检结论（跨会话有效），再退回本次会话的临时预检结果。
+const DEAD_TTL = 30 * 60 * 1000
+const probeStatus = computed<'ok' | 'dead' | undefined>(() => {
+  const h = healthStore.records.value[props.station.stationuuid]
+  if (h && h.st === 'dead' && Date.now() - h.t < DEAD_TTL) return 'dead'
+  if (h && h.st === 'ok') return 'ok'
+  return radioStore.getProbeStatus(props.station.stationuuid)
+})
 const isDead = computed(() => probeStatus.value === 'dead')
 
 // 副标题：地区 · 分类（英文 tag 映射成中文，别把 M3U8 这种内部名词摆给用户）

@@ -90,6 +90,34 @@
 
         <!-- 列表 -->
         <section class="mt-4 md:mt-5">
+          <!-- 无响应台自动收纳：低调一条，点开可看、可重测 -->
+          <button
+            v-if="hiddenInList.length > 0"
+            class="hidden-bar"
+            :class="{ 'hidden-bar-on': radioStore.showHidden }"
+            @click="toggleHidden"
+          >
+            <EyeSlashIcon class="w-4 h-4 shrink-0" />
+            <span class="min-w-0 truncate">
+              {{
+                radioStore.showHidden
+                  ? `正在显示 ${hiddenInList.length} 个无响应台`
+                  : `已自动隐藏 ${hiddenInList.length} 个无响应台`
+              }}
+            </span>
+            <span class="hidden-bar-act">{{ radioStore.showHidden ? '收起' : '查看' }}</span>
+          </button>
+
+          <button
+            v-if="radioStore.showHidden && hiddenInList.length > 0"
+            class="hidden-retry"
+            :disabled="retryingHidden"
+            @click="recheckHidden"
+          >
+            <ArrowPathIcon class="w-[13px] h-[13px]" :class="{ spin: retryingHidden }" />
+            <span>{{ retryingHidden ? `正在重新检测 ${retryDone}/${retryTotal}…` : '重新检测这些台' }}</span>
+          </button>
+
           <div class="flex items-end justify-between mb-2.5">
             <div class="min-w-0">
               <h2 class="title-lg truncate">{{ listTitle }}</h2>
@@ -136,7 +164,8 @@ import {
   MagnifyingGlassIcon,
   ArrowPathIcon,
   SignalSlashIcon,
-  ExclamationTriangleIcon
+  ExclamationTriangleIcon,
+  EyeSlashIcon
 } from '@heroicons/vue/24/outline'
 import StationCard from '@/components/common/StationCard.vue'
 import { useI18n } from 'vue-i18n'
@@ -210,14 +239,66 @@ const anyRefreshing = computed(
   () => chinaLoading.value || categoryLoading.value || provinceLoading.value
 )
 
-const totalCount = computed(() => chinaStations.value.length || 271)
+const totalCount = computed(() => chinaStations.value.length)
 
 // 当前该显示哪一份列表
 const currentList = computed<RadioStation[]>(() => {
-  if (currentCategory.value) return categoryStations.value
-  if (currentProvince.value) return provinceStations.value
-  return chinaStations.value
+  const raw = currentCategory.value
+    ? categoryStations.value
+    : currentProvince.value
+      ? provinceStations.value
+      : chinaStations.value
+  // 巡检判定无响应的台先收起来，用户点「查看」才放出来
+  if (radioStore.showHidden) return raw
+  const hidden = radioStore.hiddenUUIDs
+  if (!hidden.size) return raw
+  return raw.filter(s => !hidden.has(s.stationuuid))
 })
+
+/** 当前筛选下被自动隐藏的台，展开时给用户看 */
+const hiddenInList = computed<RadioStation[]>(() => {
+  const raw = currentCategory.value
+    ? categoryStations.value
+    : currentProvince.value
+      ? provinceStations.value
+      : chinaStations.value
+  const hidden = radioStore.hiddenUUIDs
+  if (!hidden.size) return []
+  return raw.filter(s => hidden.has(s.stationuuid))
+})
+
+const toggleHidden = () => {
+  radioStore.showHidden = !radioStore.showHidden
+}
+
+// 手动重测被隐藏的台：探到能播的会立刻从隐藏里放出来
+const retryingHidden = ref(false)
+const retryDone = ref(0)
+const retryTotal = ref(0)
+const recheckHidden = async () => {
+  if (retryingHidden.value) return
+  const targets = [...hiddenInList.value]
+  if (targets.length === 0) return
+
+  retryingHidden.value = true
+  retryDone.value = 0
+  retryTotal.value = targets.length
+  let recovered = 0
+  try {
+    let cursor = 0
+    const worker = async () => {
+      while (cursor < targets.length) {
+        const s = targets[cursor++]
+        if (await radioStore.recheckStation(s)) recovered++
+        retryDone.value++
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(3, targets.length) }, worker))
+    toastStore.showInfo(recovered > 0 ? `${recovered} 个电台已恢复` : '这些台暂时还是连不上')
+  } finally {
+    retryingHidden.value = false
+  }
+}
 
 const listCount = computed(() => currentList.value.length)
 
@@ -331,9 +412,9 @@ const handleRandom = async () => {
   if (randomLoading.value) return
   randomLoading.value = true
   try {
-    if (chinaStations.value.length > 0) {
-      const random =
-        chinaStations.value[Math.floor(Math.random() * chinaStations.value.length)]
+    if (currentList.value.length > 0) {
+      const pool = currentList.value
+      const random = pool[Math.floor(Math.random() * pool.length)]
       await playerStore.playStation(random)
       return
     }
@@ -374,6 +455,18 @@ const initData = async () => {
   void radioStore.loadCountries()
 }
 
+// 巡检把台救回来时轻提示一下，别让用户以为台自己消失了
+let lastRecoverAt = 0
+watch(
+  () => radioStore.hiddenCount,
+  (now, prev) => {
+    if (prev > now && now >= 0 && Date.now() - lastRecoverAt > 60000) {
+      lastRecoverAt = Date.now()
+      toastStore.showInfo(`${prev - now} 个电台已恢复，重新回到列表`)
+    }
+  }
+)
+
 onMounted(initData)
 </script>
 
@@ -408,6 +501,54 @@ onMounted(initData)
 
 .filters {
   padding-top: 2px;
+}
+
+/* 无响应台收纳条：低调一条虚线，展开时才变实线 */
+.hidden-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--line-strong);
+  background: var(--card);
+  color: var(--text-2);
+  font-size: 12.5px;
+  text-align: left;
+  transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+}
+.hidden-bar:hover {
+  color: var(--text);
+  border-color: var(--text-2);
+}
+.hidden-bar-on {
+  border-style: solid;
+  color: var(--text-2);
+}
+.hidden-bar-act {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-weight: 600;
+  color: #0a84ff;
+}
+
+.hidden-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: -2px 0 10px 4px;
+  padding: 3px 2px;
+  font-size: 12px;
+  color: var(--text-2);
+  transition: color 0.16s ease;
+}
+.hidden-retry:hover:not(:disabled) {
+  color: #0a84ff;
+}
+.hidden-retry:disabled {
+  opacity: 0.7;
 }
 
 .refresh {
