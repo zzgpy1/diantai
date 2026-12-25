@@ -134,6 +134,18 @@ jobs:
           ELECTRON_MIRROR: https://registry.npmmirror.com/-/binary/electron/
           ELECTRON_BUILDER_BINARIES_MIRROR: https://registry.npmmirror.com/-/binary/electron-builder-binaries/
 
+      - name: Deduplicate artifacts
+        shell: pwsh
+        run: |
+          $yml = "dist-electron\latest.yml"
+          if (-not (Test-Path $yml)) { Write-Host "no latest.yml, skip"; exit 0 }
+          $keep = (Select-String -Path $yml -Pattern '^path:\s*(.+)$').Matches.Groups[1].Value.Trim()
+          Write-Host "keep exe: $keep"
+          Get-ChildItem dist-electron -Filter *.exe | Where-Object { $_.Name -ne $keep } | ForEach-Object { Write-Host "remove $($_.Name)"; Remove-Item $_.FullName -Force }
+          Get-ChildItem dist-electron -Filter *.blockmap | Where-Object { $_.Name -ne "$keep.blockmap" } | ForEach-Object { Write-Host "remove $($_.Name)"; Remove-Item $_.FullName -Force }
+          Write-Host "--- remaining ---"
+          Get-ChildItem dist-electron | Select-Object Name, Length | Format-Table -AutoSize
+
       - name: Upload Electron artifacts
         uses: actions/upload-artifact@v4
         with:
