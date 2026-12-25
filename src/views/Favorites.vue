@@ -1,37 +1,42 @@
 <template>
-  <div class="min-h-screen bg-ios-light-gray dark:bg-dark-bg pb-24">
-    <header class="sticky top-0 z-10 bg-white/80 dark:bg-dark-surface/80 backdrop-blur-lg border-b border-gray-200 dark:border-dark-gray px-4 py-4">
-      <div class="max-w-6xl mx-auto flex items-center justify-between">
-        <div class="flex items-center gap-4">
-          <BackButton />
-          <h1 class="text-xl font-bold text-ios-dark-gray dark:text-dark-text">{{ $t('favorites.title') }}</h1>
-        </div>
-        <button v-if="favorites.length > 0" @click="clearAll" class="text-ios-red text-sm hover:underline">
-          {{ $t('favorites.clearAll') }}
+  <div class="min-h-screen">
+    <header class="page-head">
+      <div class="page-head-inner">
+        <BackButton />
+        <h1 class="title-lg flex-1 truncate">我的收藏</h1>
+        <button
+          v-if="favorites.length > 0"
+          class="text-[13px] font-medium"
+          style="color: var(--danger)"
+          @click="clearAll"
+        >
+          清空
         </button>
       </div>
     </header>
 
-    <div class="max-w-6xl mx-auto px-4 py-6">
-      <div v-if="favorites.length === 0" class="text-center py-16">
-        <HeartIcon class="w-16 h-16 text-ios-light-gray dark:text-dark-secondary mx-auto mb-4" />
-        <h3 class="text-lg font-medium text-ios-dark-gray dark:text-dark-text">{{ $t('favorites.empty') }}</h3>
-        <p class="text-ios-gray dark:text-dark-secondary mt-2">{{ $t('favorites.emptyHint') }}</p>
-        <router-link to="/" class="inline-block mt-4 px-6 py-2 bg-ios-blue text-white rounded-ios hover:bg-blue-600">
-          {{ $t('home.title') }}
-        </router-link>
+    <div class="page py-4 md:py-6">
+      <!-- 空态 -->
+      <div v-if="favorites.length === 0" class="empty">
+        <div class="empty-icon">
+          <HeartIcon class="w-8 h-8" />
+        </div>
+        <h3 class="text-[15px] font-semibold t1 mt-4">还没有收藏</h3>
+        <p class="text-[12.5px] t3 mt-1.5">听到喜欢的台，点一下心形就在这了</p>
+        <router-link to="/" class="btn-primary mt-5">去听电台</router-link>
       </div>
 
-      <div v-else class="space-y-3">
-        <StationCard
-          v-for="fav in favorites"
-          :key="fav.stationuuid"
-          :station="convertToStation(fav)"
-        />
-      </div>
+      <template v-else>
+        <p class="text-[12px] t3 mb-2.5 tnum">{{ favorites.length }} 个电台</p>
+        <div class="grid gap-2.5 md:grid-cols-2">
+          <StationCard
+            v-for="fav in favorites"
+            :key="fav.stationuuid"
+            :station="convertToStation(fav)"
+          />
+        </div>
+      </template>
     </div>
-
-    <PlayerBar />
   </div>
 </template>
 
@@ -42,7 +47,6 @@ import { useToastStore } from '@/stores/toast'
 import type { RadioStation, FavoriteStation } from '@/types/radio'
 import BackButton from '@/components/common/BackButton.vue'
 import StationCard from '@/components/common/StationCard.vue'
-import PlayerBar from '@/components/common/PlayerBar.vue'
 import { HeartIcon } from '@heroicons/vue/24/outline'
 
 const favoritesStore = useFavoritesStore()
@@ -83,3 +87,21 @@ const clearAll = () => {
   }
 }
 </script>
+
+<style scoped>
+.empty {
+  padding: 64px 16px;
+  text-align: center;
+}
+.empty-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-inline: auto;
+  border-radius: 20px;
+  color: var(--text-3);
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+</style>

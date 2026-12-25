@@ -1,42 +1,78 @@
 <template>
-  <div class="min-h-screen bg-ios-light-gray dark:bg-dark-bg pb-24">
-    <header class="sticky top-0 z-10 bg-white/80 dark:bg-dark-surface/80 backdrop-blur-lg border-b border-gray-200 dark:border-dark-gray px-4 py-4">
-      <div class="max-w-6xl mx-auto flex items-center gap-4">
+  <div class="min-h-screen">
+    <header class="page-head">
+      <div class="page-head-inner">
         <BackButton />
-        <h1 class="text-xl font-bold text-ios-dark-gray dark:text-dark-text">{{ $t('search.title') }}</h1>
+        <h1 class="title-lg flex-1 truncate">搜索</h1>
       </div>
     </header>
 
-    <div class="max-w-6xl mx-auto px-4 py-6">
+    <div class="page py-4 md:py-6">
       <!-- 搜索框 -->
-      <div class="relative mb-4">
-        <MagnifyingGlassIcon class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-ios-gray pointer-events-none" />
+      <div class="relative">
+        <MagnifyingGlassIcon
+          class="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] pointer-events-none t3"
+        />
         <input
           v-model="searchQuery"
-          @input="onSearch"
+          type="search"
           :placeholder="$t('search.placeholder')"
-          class="w-full pl-10 pr-4 py-3 rounded-ios border border-gray-200 dark:border-dark-gray bg-white dark:bg-dark-card text-ios-dark-gray dark:text-dark-text focus:outline-none focus:ring-2 focus:ring-ios-blue"
+          class="field"
           autofocus
+          autocomplete="off"
+          enterkeyhint="search"
         />
+        <button
+          v-if="searchQuery"
+          class="absolute right-3 top-1/2 -translate-y-1/2 icon-btn !w-7 !h-7"
+          title="清除"
+          @click="clearQuery"
+        >
+          <XMarkIcon class="w-4 h-4" />
+        </button>
       </div>
 
-      <!-- 加载状态 -->
-      <div v-if="isSearching" class="text-center py-8">
-        <div class="inline-block w-8 h-8 border-4 border-ios-blue border-t-transparent rounded-full animate-spin"></div>
-        <p class="text-ios-gray dark:text-dark-secondary mt-2">{{ $t('common.loading') }}</p>
+      <!-- 空态：还没输入 -->
+      <div v-if="!searchQuery.trim() && !isSearching" class="empty">
+        <MagnifyingGlassIcon class="w-9 h-9 mx-auto mb-3 t3" />
+        <p class="text-[14px] font-medium t1">搜电台名、城市或频率</p>
+        <p class="text-[12px] t3 mt-1">例如「中国之声」「交通」「音乐之声」</p>
+      </div>
+
+      <!-- 加载 -->
+      <div v-else-if="isSearching" class="mt-4 grid gap-2.5 md:grid-cols-2">
+        <div v-for="i in 6" :key="i" class="card flex items-center gap-3 p-3">
+          <div class="skeleton w-[46px] h-[46px] rounded-[13px]" />
+          <div class="flex-1 space-y-2">
+            <div class="skeleton h-3 w-2/3" />
+            <div class="skeleton h-2.5 w-1/3" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 无结果 -->
+      <div
+        v-else-if="radioStore.filteredStations.length === 0 && searchQuery"
+        class="empty"
+      >
+        <SignalSlashIcon class="w-9 h-9 mx-auto mb-3 t3" />
+        <p class="text-[14px] font-medium t1">没有找到「{{ searchQuery }}」</p>
+        <p class="text-[12px] t3 mt-1">换个关键词试试，或者去首页按地区找</p>
       </div>
 
       <!-- 结果 -->
-      <div v-else-if="radioStore.filteredStations.length === 0 && searchQuery" class="text-center py-8">
-        <p class="text-ios-gray dark:text-dark-secondary">{{ $t('search.noResults') }}</p>
-      </div>
-
-      <div v-else class="space-y-3">
-        <div class="text-sm text-ios-gray dark:text-dark-secondary mb-2">
-          {{ radioStore.filteredStations.length }} {{ $t('search.results') }}
+      <section v-else class="mt-4">
+        <p class="text-[12px] t3 mb-2.5 tnum">
+          找到 {{ radioStore.filteredStations.length }} 个电台
+        </p>
+        <div class="grid gap-2.5 md:grid-cols-2">
+          <StationCard
+            v-for="station in radioStore.filteredStations"
+            :key="station.stationuuid"
+            :station="station"
+          />
         </div>
-        <StationCard v-for="station in radioStore.filteredStations" :key="station.stationuuid" :station="station" />
-      </div>
+      </section>
     </div>
   </div>
 </template>
@@ -47,7 +83,7 @@ import { useRadioStore } from '@/stores/radio'
 import { useToastStore } from '@/stores/toast'
 import BackButton from '@/components/common/BackButton.vue'
 import StationCard from '@/components/common/StationCard.vue'
-import { MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
+import { MagnifyingGlassIcon, XMarkIcon, SignalSlashIcon } from '@heroicons/vue/24/outline'
 
 const radioStore = useRadioStore()
 const toastStore = useToastStore()
@@ -62,7 +98,7 @@ const onSearch = async () => {
     abortController.abort()
     abortController = null
   }
-  
+
   if (!searchQuery.value.trim()) {
     radioStore.stations = []
     return
@@ -89,13 +125,29 @@ const onSearch = async () => {
   }
 }
 
-let debounceTimer: NodeJS.Timeout | null = null
+const clearQuery = () => {
+  searchQuery.value = ''
+  radioStore.stations = []
+}
+
+let debounceTimer: ReturnType<typeof setTimeout> | null = null
 watch(searchQuery, () => {
   if (debounceTimer) clearTimeout(debounceTimer)
-  debounceTimer = setTimeout(onSearch, 500)
+  debounceTimer = setTimeout(onSearch, 420)
 })
 
 onBeforeUnmount(() => {
   if (abortController) abortController.abort()
+  if (debounceTimer) clearTimeout(debounceTimer)
 })
 </script>
+
+<style scoped>
+.empty {
+  padding: 56px 16px;
+  text-align: center;
+}
+input[type='search']::-webkit-search-cancel-button {
+  display: none;
+}
+</style>

@@ -82,44 +82,9 @@ export const useRadioStore = defineStore('radio', () => {
   }
 
   // ---------- 合并本地源与 API，构建备用 URL 列表 ----------
-  const mergeWithLocal = (apiStations: RadioStation[]): RadioStation[] => {
-    const invalidUUIDs = getInvalidUUIDs()
-    // 深拷贝本地源，初始化 allUrls
-    let merged = localStations.map(s => ({
-      ...s,
-      allUrls: [s.url]
-    }))
+  // 已停用：现策略是只发本地实测清单，API 不再往列表里加台，
+  // 改为 enrichFromApi 只补台标/标签。保留此注释说明历史逻辑，勿再启用。
 
-    // 处理 API 结果
-    for (const api of apiStations) {
-      if (invalidUUIDs.has(api.stationuuid)) continue
-      // 查找匹配的本地电台（按名称和 countrycode）
-      const matched = merged.find(local =>
-        local.name === api.name && local.countrycode === api.countrycode
-      )
-      if (matched) {
-        // 合并备用 URL
-        const urls = [matched.url, api.url, api.url_resolved]
-        const uniqueUrls = Array.from(new Set(urls.filter(u => u && u.trim())))
-        matched.allUrls = uniqueUrls
-        // 补充其他字段（如有需要）
-        if (!matched.favicon && api.favicon) matched.favicon = api.favicon
-        if (!matched.tags && api.tags) matched.tags = api.tags
-        if (!matched.codec && api.codec) matched.codec = api.codec
-        if (!matched.bitrate && api.bitrate) matched.bitrate = api.bitrate
-      } else {
-        // 未匹配的 API 电台直接加入
-        const newStation = {
-          ...api,
-          allUrls: [api.url, api.url_resolved].filter(u => u && u.trim())
-        }
-        merged.push(newStation)
-      }
-    }
-
-    // 过滤失效
-    return merged.filter(s => !invalidUUIDs.has(s.stationuuid))
-  }
 
   // ---------- 可用性预检 ----------
   // 列表出来后在后台把每条流摸一遍，死的标灰禁点，活的顺手把地址换成实测通的那个
@@ -169,6 +134,11 @@ export const useRadioStore = defineStore('radio', () => {
     void probeList(list)
   }
 
+  // 首屏先把带宽让给列表渲染和播放，预检晚一点再摸，避免一打开就几十个请求
+  const scheduleProbe = (list: RadioStation[], delay = 2500) => {
+    setTimeout(() => void probeList(list), delay)
+  }
+
   // 本地源按标签过滤（含失效过滤）
   const filterLocalByTag = (tag: string): RadioStation[] => {
     const invalidUUIDs = getInvalidUUIDs()
@@ -179,6 +149,33 @@ export const useRadioStore = defineStore('radio', () => {
   }
 
   // ---------- 核心数据加载 ----------
+  // 本地源直接出列表：不等任何网络请求，保证首屏秒开
+  const buildLocalList = (list: RadioStation[] = localStations): RadioStation[] =>
+    list.map(s => ({ ...s, allUrls: [s.url] }))
+
+  // 后台用 API 补台标/标签：只补字段，不新增台、不改地址
+  // 境外 API 在国内经常超时，补不上也绝不影响列表可用
+  const enrichFromApi = async (list: RadioStation[], params: RadioSearchParams): Promise<void> => {
+    try {
+      const apiStations = await radioAPI.searchStations(params)
+      if (!apiStations || apiStations.length === 0) return
+      const byName = new Map<string, RadioStation>()
+      for (const s of apiStations) {
+        if (s && s.name) byName.set(s.name.trim(), s)
+      }
+      for (const local of list) {
+        const hit = byName.get((local.name || '').trim())
+        if (!hit) continue
+        if (!local.favicon && hit.favicon) local.favicon = hit.favicon
+        if (!local.tags && hit.tags) local.tags = hit.tags
+        if (!local.codec && hit.codec) local.codec = hit.codec
+        if (!local.bitrate && hit.bitrate) local.bitrate = hit.bitrate
+      }
+    } catch {
+      /* 外网不通就不补，列表照常可用 */
+    }
+  }
+
   const filteredStations = computed(() => {
     let filtered = stations.value
     filtered = filtered.filter(s => s.countrycode === 'CN' || s.country.toLowerCase().includes('china'))
@@ -206,8 +203,39 @@ export const useRadioStore = defineStore('radio', () => {
 
   const searchStations = async (query?: string, signal?: AbortSignal) => {
     if (query) searchQuery.value = query
-    isLoading.value = true
     error.value = null
+    isLoading.value = true
+
+    // 先在本地清单里同步过滤：不等任何境外接口，搜索框一敲就有结果
+    const invalidUUIDs = getInvalidUUIDs()
+    let localFiltered = localStations.filter(s => !invalidUUIDs.has(s.stationuuid))
+    if (searchQuery.value) {
+      const q = searchQuery.value.toLowerCase().trim()
+      localFiltered = localFiltered.filter(s =>
+        s.name.toLowerCase().includes(q) ||
+        (s.country || '').toLowerCase().includes(q) ||
+        (s.tags || '').toLowerCase().includes(q) ||
+        (s.state || '').toLowerCase().includes(q)
+      )
+    }
+    if (selectedCountry.value) {
+      localFiltered = localFiltered.filter(s => s.countrycode === selectedCountry.value)
+    }
+    if (selectedLanguage.value) {
+      localFiltered = localFiltered.filter(s => s.language?.toLowerCase().includes(selectedLanguage.value.toLowerCase()))
+    }
+    if (selectedTag.value) {
+      localFiltered = localFiltered.filter(s => s.tags.toLowerCase().includes(selectedTag.value.toLowerCase()))
+    }
+    stations.value = localFiltered
+    isLoading.value = false
+    if (localFiltered.length === 0) {
+      toastStore.showInfo('没有找到匹配的国内电台')
+    }
+    scheduleProbe(localFiltered, 800)
+
+    // 后台再去 API 补台标/码率：只补字段，不加台、不改地址
+    // 绝不把 API 的地址加进列表，那些地址没实测过，混进来就是「搜出来点不动」的源头
     try {
       const params: any = { limit: 100, hidebroken: true, countrycode: 'CN' }
       if (searchQuery.value) params.name = searchQuery.value
@@ -215,128 +243,55 @@ export const useRadioStore = defineStore('radio', () => {
       if (selectedLanguage.value) params.language = selectedLanguage.value
       if (selectedTag.value) params.tag = selectedTag.value
       const apiResults = await radioAPI.searchStations(params, signal)
-      // 合并本地源（本地源也按关键词过滤）
-      const invalidUUIDs = getInvalidUUIDs()
-      let localFiltered = localStations.filter(s => !invalidUUIDs.has(s.stationuuid))
-      if (searchQuery.value) {
-        const q = searchQuery.value.toLowerCase().trim()
-        localFiltered = localFiltered.filter(s =>
-          s.name.toLowerCase().includes(q) ||
-          s.country.toLowerCase().includes(q) ||
-          s.tags.toLowerCase().includes(q)
-        )
+      const byName = new Map<string, RadioStation>()
+      for (const api of apiResults || []) {
+        if (api && api.name) byName.set(api.name.trim(), api)
       }
-      if (selectedCountry.value) {
-        localFiltered = localFiltered.filter(s => s.countrycode === selectedCountry.value)
-      }
-      if (selectedLanguage.value) {
-        localFiltered = localFiltered.filter(s => s.language?.toLowerCase().includes(selectedLanguage.value.toLowerCase()))
-      }
-      if (selectedTag.value) {
-        localFiltered = localFiltered.filter(s => s.tags.toLowerCase().includes(selectedTag.value.toLowerCase()))
-      }
-      // 合并结果（去重）
-      const merged = [...localFiltered]
-      const localUrls = new Set(merged.map(s => s.url))
-      for (const api of apiResults) {
-        if (!invalidUUIDs.has(api.stationuuid) && !localUrls.has(api.url)) {
-          merged.push({ ...api, allUrls: [api.url, api.url_resolved].filter(u => u) })
-        }
-      }
-      stations.value = merged
-      if (stations.value.length === 0) {
-        toastStore.showInfo('没有找到匹配的国内电台')
+      for (const local of stations.value) {
+        const hit = byName.get((local.name || '').trim())
+        if (!hit) continue
+        if (!local.favicon && hit.favicon) local.favicon = hit.favicon
+        if (!local.bitrate && hit.bitrate) local.bitrate = hit.bitrate
       }
     } catch (err) {
-      if ((err as Error).name === 'AbortError') {
-        console.log('搜索已取消')
-        return
+      if ((err as Error).name !== 'AbortError') {
+        console.warn('搜索增强接口不可用，已忽略（本地结果已出）')
       }
-      error.value = '搜索失败，请检查网络'
-      console.error(err)
-      toastStore.showError('搜索失败，请稍后重试')
-    } finally {
-      isLoading.value = false
-      void probeList(stations.value)
     }
     return stations.value
   }
 
+  // 热门 / 最新：全部取自本地实测清单，不再等境外 API（首页与「随机」都靠它兜底）
   const loadTopStations = async () => {
     isLoading.value = true
     try {
-      const result = await radioAPI.searchStations({
-        order: 'clickcount',
-        limit: 50,
-        reverse: true,
-        countrycode: 'CN',
-        hidebroken: true
-      })
-      topStations.value = mergeWithLocal(result)
-    } catch (err) {
-      console.error('加载热门电台失败:', err)
-      try {
-        const result = await radioAPI.searchStations({ countrycode: 'CN', limit: 50, hidebroken: true })
-        topStations.value = mergeWithLocal(result)
-        toastStore.showInfo('使用备用方式加载热门电台')
-      } catch (e) {
-        toastStore.showError('加载热门电台失败')
-        topStations.value = localStations.filter(s => !getInvalidUUIDs().has(s.stationuuid)).map(s => ({ ...s, allUrls: [s.url] }))
-      }
+      topStations.value = buildLocalList().slice(0, 60)
     } finally {
       isLoading.value = false
-      void probeList(topStations.value)
+      scheduleProbe(topStations.value)
     }
   }
 
   const loadLatestStations = async () => {
     isLoading.value = true
     try {
-      const result = await radioAPI.searchStations({
-        order: 'name',
-        limit: 30,
-        countrycode: 'CN',
-        hidebroken: true
-      })
-      latestStations.value = mergeWithLocal(result)
-    } catch (err) {
-      console.error('加载最新电台失败:', err)
-      try {
-        const result = await radioAPI.searchStations({ countrycode: 'CN', limit: 30, hidebroken: true })
-        latestStations.value = mergeWithLocal(result)
-        toastStore.showInfo('使用备用方式加载最新电台')
-      } catch (e) {
-        toastStore.showError('加载最新电台失败')
-        latestStations.value = localStations.filter(s => !getInvalidUUIDs().has(s.stationuuid)).map(s => ({ ...s, allUrls: [s.url] }))
-      }
+      latestStations.value = buildLocalList().slice(0, 60)
     } finally {
       isLoading.value = false
-      void probeList(latestStations.value)
+      scheduleProbe(latestStations.value)
     }
   }
 
   const loadChinaStations = async () => {
     isLoading.value = true
     try {
-      let apiStations: RadioStation[] = []
-      try {
-        apiStations = await radioAPI.getStationsByCountry('CN', 50)
-      } catch (e) {
-        console.warn('API 获取国内电台失败，仅使用本地源', e)
-      }
-      chinaStations.value = mergeWithLocal(apiStations)
-      if (chinaStations.value.length === 0) {
-        const fallback = await radioAPI.searchStations({ country: 'China', limit: 50 })
-        chinaStations.value = mergeWithLocal(fallback)
-      }
-    } catch (err) {
-      console.error('加载国内电台失败:', err)
-      chinaStations.value = localStations.filter(s => !getInvalidUUIDs().has(s.stationuuid)).map(s => ({ ...s, allUrls: [s.url] }))
-      toastStore.showError('加载国内电台失败，已显示本地源')
+      // 271 台本地源全部实测可播，直接出列表；境外 API 只做后台补图标，不阻塞首屏
+      chinaStations.value = buildLocalList()
     } finally {
       isLoading.value = false
-      void probeList(chinaStations.value)
+      scheduleProbe(chinaStations.value)
     }
+    void enrichFromApi(chinaStations.value, { countrycode: 'CN', limit: 100, hidebroken: true })
   }
 
   const loadCategoryStations = async (tag: string) => {
@@ -347,38 +302,37 @@ export const useRadioStore = defineStore('radio', () => {
     isLoading.value = true
     currentCategory.value = tag
     try {
-      // 本地过滤
-      const localFiltered = filterLocalByTag(tag)
-      let apiStations: RadioStation[] = []
+      // 本地过滤先出结果，不等网络
+      categoryStations.value = filterLocalByTag(tag)
+      if (categoryStations.value.length === 0) {
+        toastStore.showInfo(`本地暂无“${tag}”分类，正在从网上找`)
+      }
+    } finally {
+      isLoading.value = false
+      scheduleProbe(categoryStations.value)
+    }
+    // 本地为空才去网上补，补到了再追加
+    if (categoryStations.value.length === 0) {
       try {
-        apiStations = await radioAPI.searchStations({
+        const apiStations = await radioAPI.searchStations({
           tag,
           countrycode: 'CN',
           limit: 50,
           hidebroken: true
         })
-      } catch (e) {
-        console.warn(`API 加载分类 ${tag} 失败，仅使用本地源`, e)
-      }
-      // 合并
-      const result = [...localFiltered]
-      const localUrls = new Set(result.map(s => s.url))
-      const invalidUUIDs = getInvalidUUIDs()
-      for (const api of apiStations) {
-        if (!invalidUUIDs.has(api.stationuuid) && !localUrls.has(api.url) && api.tags.includes(tag)) {
-          result.push({ ...api, allUrls: [api.url, api.url_resolved].filter(u => u) })
+        const seen = new Set(categoryStations.value.map(s => s.url))
+        const extra = apiStations
+          .filter(a => a && a.tags && a.tags.includes(tag) && !seen.has(a.url))
+          .map(a => ({ ...a, allUrls: [a.url] }))
+        if (extra.length > 0) {
+          categoryStations.value = [...categoryStations.value, ...extra]
+          scheduleProbe(categoryStations.value)
+        } else {
+          toastStore.showInfo(`未找到国内“${tag}”分类的电台`)
         }
+      } catch {
+        toastStore.showInfo('网络不太好，暂时只有本地频道')
       }
-      categoryStations.value = result
-      if (result.length === 0) {
-        toastStore.showInfo(`未找到国内“${tag}”分类的电台`)
-      }
-    } catch (err) {
-      console.error(`加载分类 ${tag} 失败:`, err)
-      toastStore.showError(`加载分类失败`)
-    } finally {
-      isLoading.value = false
-      void probeList(categoryStations.value)
     }
   }
 
@@ -389,38 +343,18 @@ export const useRadioStore = defineStore('radio', () => {
     }
     isLoading.value = true
     try {
-      const cities = PROVINCE_CITIES[province] || []
-      const searchPromises: Promise<RadioStation[]>[] = []
-      const provinceVariants = [province, province + '省', province + '市']
-      for (const pName of provinceVariants) {
-        searchPromises.push(radioAPI.searchStations({ state: pName, countrycode: 'CN', limit: 500, hidebroken: true }).catch(() => []))
-        searchPromises.push(radioAPI.searchStations({ name: pName, countrycode: 'CN', limit: 500, hidebroken: true }).catch(() => []))
-        searchPromises.push(radioAPI.searchStations({ tag: pName, countrycode: 'CN', limit: 500, hidebroken: true }).catch(() => []))
+      // 按「省名 + 所辖城市名」在本地 271 台里匹配，零网络请求
+      const keywords = [province, ...(PROVINCE_CITIES[province] || [])].filter(Boolean)
+      const matched = localStations.filter(s =>
+        keywords.some(k => s.name && s.name.includes(k))
+      )
+      provinceStations.value = buildLocalList(matched)
+      if (provinceStations.value.length === 0) {
+        toastStore.showInfo(`${province} 暂时没有收录的电台`)
       }
-      for (const city of cities) {
-        searchPromises.push(radioAPI.searchStations({ state: city, countrycode: 'CN', limit: 500, hidebroken: true }).catch(() => []))
-        searchPromises.push(radioAPI.searchStations({ name: city, countrycode: 'CN', limit: 500, hidebroken: true }).catch(() => []))
-      }
-      const results = await Promise.all(searchPromises)
-      const allStations = results.flat()
-      const invalidUUIDs = getInvalidUUIDs()
-      const unique = allStations.filter((item, index, self) =>
-        index === self.findIndex(s => s.stationuuid === item.stationuuid) &&
-        !invalidUUIDs.has(item.stationuuid)
-      ).map(s => ({ ...s, allUrls: [s.url, s.url_resolved].filter(u => u) }))
-      provinceStations.value = unique
-      if (unique.length === 0) {
-        toastStore.showInfo(`未找到 ${province} 的电台`)
-      } else {
-        toastStore.showInfo(`找到 ${unique.length} 个 ${province} 的电台`)
-      }
-    } catch (err) {
-      console.error(`加载省份 ${province} 失败:`, err)
-      toastStore.showError(`加载 ${province} 电台失败`)
-      provinceStations.value = []
     } finally {
       isLoading.value = false
-      void probeList(provinceStations.value)
+      scheduleProbe(provinceStations.value)
     }
   }
 

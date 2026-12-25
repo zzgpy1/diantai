@@ -1,122 +1,148 @@
 <template>
-  <div class="min-h-screen bg-ios-light-gray dark:bg-dark-bg">
-    <!-- 顶部 -->
-    <header class="bg-white/80 dark:bg-dark-surface/80 backdrop-blur-lg border-b border-gray-200 dark:border-dark-gray px-4 py-4">
-      <div class="max-w-6xl mx-auto">
-        <h1 class="text-2xl font-bold text-ios-dark-gray dark:text-dark-text">{{ $t('home.title') }}</h1>
-        <p class="text-sm text-ios-gray dark:text-dark-secondary mt-1">{{ $t('home.slogan') }}</p>
+  <div class="min-h-screen">
+    <!-- 顶栏：两端同一口径 -->
+    <header class="page-head">
+      <div class="page-head-inner">
+        <div class="min-w-0 flex-1">
+          <h1 class="title-xl truncate">国内电台</h1>
+          <p class="text-[12px] t3 mt-[2px] truncate tnum">
+            {{ totalCount }} 个电台 · 点开即播
+          </p>
+        </div>
+        <button class="icon-btn md:hidden" title="搜索" @click="$router.push('/search')">
+          <MagnifyingGlassIcon class="w-5 h-5" />
+        </button>
+        <button
+          class="btn-ghost hidden md:inline-flex !h-10"
+          :disabled="randomLoading"
+          @click="handleRandom"
+        >
+          <ArrowsRightLeftIcon class="w-4 h-4" />
+          <span>{{ randomLoading ? '获取中…' : '随机听一个' }}</span>
+        </button>
       </div>
     </header>
 
-    <div class="max-w-6xl mx-auto px-4 py-6 space-y-6">
-      <!-- 加载/错误状态 -->
-      <div v-if="loading" class="text-center py-8">
-        <div class="inline-block w-8 h-8 border-4 border-ios-blue border-t-transparent rounded-full animate-spin"></div>
-        <p class="text-ios-gray dark:text-dark-secondary mt-2">{{ $t('common.loading') }}</p>
+    <div class="page pt-4 md:pt-6">
+      <!-- 手机端主操作：一条渐变卡 -->
+      <button class="hero md:hidden flex" :disabled="randomLoading" @click="handleRandom">
+        <div class="text-left">
+          <div class="text-[15px] font-bold text-white leading-tight">
+            {{ randomLoading ? '正在挑选…' : '随机听一个' }}
+          </div>
+          <div class="text-[12px] text-white/75 mt-[3px]">从 {{ totalCount }} 个国内电台里随手挑</div>
+        </div>
+        <span class="hero-btn">
+          <ArrowsRightLeftIcon class="w-[18px] h-[18px]" />
+        </span>
+      </button>
+
+      <!-- 加载：骨架屏，避免空白跳动 -->
+      <div v-if="loading" class="mt-4 md:mt-0">
+        <div class="hscroll mb-3">
+          <div v-for="i in 5" :key="'p' + i" class="skeleton h-[34px] w-[64px] rounded-full" />
+        </div>
+        <div class="grid gap-2.5 md:grid-cols-2">
+          <div v-for="i in 8" :key="'s' + i" class="card flex items-center gap-3 p-3">
+            <div class="skeleton w-[46px] h-[46px] rounded-[13px]" />
+            <div class="flex-1 space-y-2">
+              <div class="skeleton h-3 w-2/3" />
+              <div class="skeleton h-2.5 w-1/3" />
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div v-else-if="error" class="text-center py-8">
-        <p class="text-ios-red">{{ error }}</p>
-        <button @click="retryLoad" class="mt-4 px-6 py-2 bg-ios-blue text-white rounded-ios hover:bg-blue-600">{{ $t('common.retry') }}</button>
+      <!-- 错误 -->
+      <div v-else-if="error" class="card p-8 text-center mt-4">
+        <ExclamationTriangleIcon class="w-9 h-9 mx-auto mb-3" style="color: var(--warn)" />
+        <p class="text-[14px] t1 font-medium">{{ error }}</p>
+        <button class="btn-primary mt-4" @click="retryLoad">重试</button>
       </div>
 
       <template v-else>
-        <!-- 快速操作 -->
-        <div class="grid grid-cols-2 gap-4">
-          <button @click="handleRandom" class="ios-card p-6 text-center hover:shadow-lg transition-all active:scale-95" :disabled="randomLoading">
-            <ArrowsRightLeftIcon class="w-8 h-8 text-ios-blue mx-auto mb-2" />
-            <p class="font-medium text-ios-dark-gray dark:text-dark-text">{{ randomLoading ? '获取中...' : $t('home.random') }}</p>
-          </button>
-          <button @click="$router.push('/search')" class="ios-card p-6 text-center hover:shadow-lg transition-all active:scale-95">
-            <MagnifyingGlassIcon class="w-8 h-8 text-ios-green mx-auto mb-2" />
-            <p class="font-medium text-ios-dark-gray dark:text-dark-text">{{ $t('nav.search') }}</p>
-          </button>
-        </div>
+        <!-- 筛选：分类与地区合并成一条视觉体系，不再两套样式打架 -->
+        <div class="filters">
+          <div class="hscroll">
+            <button
+              v-for="cat in categories"
+              :key="'c' + cat.value"
+              class="pill"
+              :class="{ 'pill-on': currentCategory === cat.value && !currentProvince }"
+              @click="selectCategory(cat.value)"
+            >
+              {{ cat.label }}
+            </button>
+          </div>
 
-        <!-- 分类标签（音乐、新闻等） -->
-        <div class="flex flex-wrap gap-2 overflow-x-auto pb-2">
-          <button
-            v-for="cat in categories"
-            :key="cat.value"
-            @click="selectCategory(cat.value)"
-            class="px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors"
-            :class="currentCategory === cat.value ? 'bg-ios-blue text-white' : 'bg-gray-200 dark:bg-dark-gray text-ios-dark-gray dark:text-dark-text'"
-          >
-            {{ cat.label }}
-          </button>
-        </div>
-
-        <!-- 省份分类 -->
-        <div>
-          <h3 class="text-sm font-semibold text-ios-gray dark:text-dark-secondary mb-2">{{ $t('home.provinces') }}</h3>
-          <div class="flex flex-wrap gap-2 overflow-x-auto pb-2">
+          <div class="hscroll mt-2">
             <button
               v-for="prov in provinces"
-              :key="prov.value"
+              :key="'r' + prov.value"
+              class="pill pill-sm"
+              :class="{ 'pill-on': currentProvince === prov.value }"
               @click="selectProvince(prov.value)"
-              class="px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap transition-colors"
-              :class="currentProvince === prov.value ? 'bg-ios-blue text-white' : 'bg-gray-100 dark:bg-dark-gray text-ios-dark-gray dark:text-dark-text'"
             >
               {{ prov.label }}
             </button>
           </div>
         </div>
 
-        <!-- 内容展示 -->
-        <div v-if="currentCategory && categoryStations.length > 0">
-          <div class="flex items-center justify-between mb-4">
-            <h2 class="text-lg font-semibold text-ios-dark-gray dark:text-dark-text">{{ getCategoryLabel(currentCategory) }}</h2>
-            <button @click="refreshCategory" class="text-sm text-ios-blue hover:underline" :disabled="categoryLoading">
-              {{ categoryLoading ? '刷新中...' : $t('home.refresh') }}
+        <!-- 列表 -->
+        <section class="mt-4 md:mt-5">
+          <div class="flex items-end justify-between mb-2.5">
+            <div class="min-w-0">
+              <h2 class="title-lg truncate">{{ listTitle }}</h2>
+              <p class="text-[12px] t3 mt-[1px] tnum">{{ listCount }} 个电台</p>
+            </div>
+            <button class="refresh" :disabled="anyRefreshing" @click="refreshCurrent">
+              <ArrowPathIcon class="w-[14px] h-[14px]" :class="{ spin: anyRefreshing }" />
+              <span>{{ anyRefreshing ? '刷新中' : '刷新' }}</span>
             </button>
           </div>
-          <div class="space-y-3">
-            <StationCard v-for="station in categoryStations" :key="station.stationuuid" :station="station" />
-          </div>
-        </div>
 
-        <div v-else-if="currentProvince && provinceStations.length > 0">
-          <div class="flex items-center justify-between mb-4">
-            <h2 class="text-lg font-semibold text-ios-dark-gray dark:text-dark-text">{{ getProvinceLabel(currentProvince) }}</h2>
-            <button @click="refreshProvince" class="text-sm text-ios-blue hover:underline" :disabled="provinceLoading">
-              {{ provinceLoading ? '刷新中...' : $t('home.refresh') }}
-            </button>
+          <div v-if="listCount === 0" class="card p-10 text-center">
+            <SignalSlashIcon class="w-8 h-8 mx-auto mb-2 t3" />
+            <p class="text-[13px] t3">这个筛选下暂时没有电台</p>
           </div>
-          <div class="space-y-3">
-            <StationCard v-for="station in provinceStations" :key="station.stationuuid" :station="station" />
-          </div>
-        </div>
 
-        <!-- 默认显示国内频道（全部） -->
-        <div v-if="!currentCategory && !currentProvince">
-          <div class="flex items-center justify-between mb-4">
-            <h2 class="text-lg font-semibold text-ios-dark-gray dark:text-dark-text">{{ $t('home.china') }}</h2>
-            <button @click="refreshChina" class="text-sm text-ios-blue hover:underline" :disabled="chinaLoading">
-              {{ chinaLoading ? '刷新中...' : $t('home.refresh') }}
+          <div v-else class="grid gap-2.5 md:grid-cols-2">
+            <StationCard
+              v-for="station in visibleList"
+              :key="station.stationuuid"
+              :station="station"
+            />
+          </div>
+
+          <!-- 分批渲染：一次只挂 40 张卡，手机端不至于一开页就压满 DOM -->
+          <div v-if="hasMore" class="mt-3">
+            <button class="btn-ghost w-full !h-11" @click="loadMore">
+              再看 {{ restCount > PAGE_SIZE ? PAGE_SIZE : restCount }} 个 · 还剩 {{ restCount }} 个
             </button>
           </div>
-          <div v-if="chinaStations.length === 0" class="text-center py-4 text-ios-gray dark:text-dark-secondary">{{ $t('common.noData') }}</div>
-          <div class="space-y-3">
-            <StationCard v-for="station in chinaStations" :key="station.stationuuid" :station="station" />
-          </div>
-        </div>
+        </section>
       </template>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRadioStore } from '@/stores/radio'
 import { usePlayerStore } from '@/stores/player'
 import { useToastStore } from '@/stores/toast'
-import { ArrowsRightLeftIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
+import {
+  ArrowsRightLeftIcon,
+  MagnifyingGlassIcon,
+  ArrowPathIcon,
+  SignalSlashIcon,
+  ExclamationTriangleIcon
+} from '@heroicons/vue/24/outline'
 import StationCard from '@/components/common/StationCard.vue'
 import { useI18n } from 'vue-i18n'
+import type { RadioStation } from '@/types/radio'
 
 const { t } = useI18n()
-const router = useRouter()
 const radioStore = useRadioStore()
 const playerStore = usePlayerStore()
 const toastStore = useToastStore()
@@ -124,13 +150,12 @@ const toastStore = useToastStore()
 const loading = ref(true)
 const error = ref<string | null>(null)
 const randomLoading = ref(false)
-const currentCategory = ref('')  // '' 表示显示国内频道
-const currentProvince = ref('')  // '' 表示不筛选省份
+const currentCategory = ref('')
+const currentProvince = ref('')
 const chinaLoading = ref(false)
 const categoryLoading = ref(false)
 const provinceLoading = ref(false)
 
-// 分类定义（仅保留国内分类，所有请求默认加国家过滤）
 const categories = [
   { value: '', label: '全部' },
   { value: 'music', label: '音乐' },
@@ -139,9 +164,8 @@ const categories = [
   { value: 'sports', label: '体育' }
 ]
 
-// 省份列表（从 i18n 读取）
 const provinceList = [
-  { value: '', label: '全部' },
+  { value: '', label: '全部地区' },
   { value: '北京', label: t('province.beijing') },
   { value: '上海', label: t('province.shanghai') },
   { value: '广东', label: t('province.guangdong') },
@@ -182,6 +206,40 @@ const chinaStations = computed(() => radioStore.chinaStations)
 const categoryStations = computed(() => radioStore.categoryStations)
 const provinceStations = computed(() => radioStore.provinceStations)
 
+const anyRefreshing = computed(
+  () => chinaLoading.value || categoryLoading.value || provinceLoading.value
+)
+
+const totalCount = computed(() => chinaStations.value.length || 271)
+
+// 当前该显示哪一份列表
+const currentList = computed<RadioStation[]>(() => {
+  if (currentCategory.value) return categoryStations.value
+  if (currentProvince.value) return provinceStations.value
+  return chinaStations.value
+})
+
+const listCount = computed(() => currentList.value.length)
+
+// 分批渲染：一次挂 40 张卡，别让 271 张卡一开页就压满 DOM（手机端会明显卡）
+const PAGE_SIZE = 40
+const visibleCount = ref(PAGE_SIZE)
+const visibleList = computed(() => currentList.value.slice(0, visibleCount.value))
+const restCount = computed(() => Math.max(0, currentList.value.length - visibleCount.value))
+const hasMore = computed(() => restCount.value > 0)
+const loadMore = () => {
+  visibleCount.value += PAGE_SIZE
+}
+watch([currentCategory, currentProvince], () => {
+  visibleCount.value = PAGE_SIZE
+})
+
+const listTitle = computed(() => {
+  if (currentCategory.value) return getCategoryLabel(currentCategory.value)
+  if (currentProvince.value) return getProvinceLabel(currentProvince.value)
+  return '全部频道'
+})
+
 const getCategoryLabel = (value: string) => {
   const found = categories.find(c => c.value === value)
   return found ? found.label : value
@@ -192,12 +250,11 @@ const getProvinceLabel = (value: string) => {
   return found ? found.label : value
 }
 
-// 刷新国内频道（仅国内）
 const refreshChina = async () => {
   chinaLoading.value = true
   try {
     await radioStore.loadChinaStations()
-    toastStore.showInfo('已刷新国内频道')
+    toastStore.showInfo('已刷新')
   } catch {
     toastStore.showError('刷新失败')
   } finally {
@@ -205,7 +262,6 @@ const refreshChina = async () => {
   }
 }
 
-// 刷新分类（自动过滤国内）
 const refreshCategory = async () => {
   if (!currentCategory.value) return
   categoryLoading.value = true
@@ -219,7 +275,6 @@ const refreshCategory = async () => {
   }
 }
 
-// 刷新省份
 const refreshProvince = async () => {
   if (!currentProvince.value) return
   provinceLoading.value = true
@@ -233,26 +288,29 @@ const refreshProvince = async () => {
   }
 }
 
-// 选择分类
+// 一个按钮管三种列表，省掉三个重复入口
+const refreshCurrent = () => {
+  if (currentCategory.value) return refreshCategory()
+  if (currentProvince.value) return refreshProvince()
+  return refreshChina()
+}
+
 const selectCategory = async (tag: string) => {
   if (currentCategory.value === tag) {
-    // 取消选中，回到国内频道
     currentCategory.value = ''
     radioStore.categoryStations = []
     return
   }
   currentCategory.value = tag
-  currentProvince.value = '' // 清空省份筛选
+  currentProvince.value = ''
   radioStore.provinceStations = []
   if (tag === '') {
-    // 全部 => 显示国内频道
     radioStore.categoryStations = []
     return
   }
   await radioStore.loadCategoryStations(tag)
 }
 
-// 选择省份
 const selectProvince = async (prov: string) => {
   if (currentProvince.value === prov) {
     currentProvince.value = ''
@@ -260,7 +318,7 @@ const selectProvince = async (prov: string) => {
     return
   }
   currentProvince.value = prov
-  currentCategory.value = '' // 清空分类
+  currentCategory.value = ''
   radioStore.categoryStations = []
   if (prov === '') {
     radioStore.provinceStations = []
@@ -269,18 +327,16 @@ const selectProvince = async (prov: string) => {
   await radioStore.loadProvinceStations(prov)
 }
 
-// 随机发现（只从国内频道随机）
 const handleRandom = async () => {
   if (randomLoading.value) return
   randomLoading.value = true
   try {
-    // 优先从国内频道随机
     if (chinaStations.value.length > 0) {
-      const random = chinaStations.value[Math.floor(Math.random() * chinaStations.value.length)]
+      const random =
+        chinaStations.value[Math.floor(Math.random() * chinaStations.value.length)]
       await playerStore.playStation(random)
       return
     }
-    // 降级：从热门中选（但热门也是国内）
     if (radioStore.topStations.length > 0) {
       const random = radioStore.topStations[Math.floor(Math.random() * radioStore.topStations.length)]
       await playerStore.playStation(random)
@@ -302,22 +358,86 @@ const retryLoad = () => {
   initData()
 }
 
-// 初始化只加载国内数据
 const initData = async () => {
   try {
-    await Promise.all([
-      radioStore.loadChinaStations(),
-      radioStore.loadTopStations(),  // 已修改为国内热门
-      radioStore.loadLatestStations(), // 已修改为国内最新
-      radioStore.loadCountries()
-    ])
+    // 本地 271 台同步出列表，首屏不等任何外网请求
+    await radioStore.loadChinaStations()
     error.value = null
-  } catch (e) {
-    error.value = '加载数据失败，请检查网络连接后重试'
+  } catch {
+    error.value = '读取频道列表失败'
   } finally {
     loading.value = false
   }
+  // 其余数据后台补，慢或失败都不影响首页
+  void radioStore.loadTopStations()
+  void radioStore.loadLatestStations()
+  void radioStore.loadCountries()
 }
 
 onMounted(initData)
 </script>
+
+<style scoped>
+/* 注意：这里不能写 display，否则 scoped 选择器的优先级会压过 md:hidden，
+   电脑端会跟着露出这张手机专供的卡 */
+.hero {
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 16px;
+  border: none;
+  border-radius: var(--radius-card);
+  background-image: linear-gradient(135deg, #0a84ff 0%, #6a5cff 60%, #b45cff 100%);
+  box-shadow: 0 12px 28px -16px rgba(10, 132, 255, 0.75);
+  transition: transform 0.16s ease;
+}
+.hero:active {
+  transform: scale(0.99);
+}
+.hero-btn {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.filters {
+  padding-top: 2px;
+}
+
+.refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding-inline: 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--text-2);
+  background: var(--card);
+  border: 1px solid var(--line);
+  transition: all 0.16s ease;
+}
+.refresh:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+.refresh:disabled {
+  opacity: 0.6;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+</style>

@@ -1,58 +1,63 @@
 <template>
   <div
-    class="ios-card p-4 transition-all cursor-pointer"
-    :class="isDead ? 'opacity-55 saturate-50' : 'hover:shadow-lg'"
+    class="station-card card card-hover"
+    :class="{ 'is-current': isCurrent, 'is-dead': isDead }"
+    role="button"
+    tabindex="0"
     @click="goToDetail"
+    @keydown.enter="goToDetail"
   >
-    <div class="flex items-center gap-4">
+    <!-- 台标 -->
+    <div class="relative shrink-0">
       <img
-        v-if="station.favicon"
+        v-if="station.favicon && !imgBroken"
         :src="station.favicon"
         :alt="station.name"
-        class="w-12 h-12 rounded-lg object-cover flex-shrink-0"
-        @error="showFallback = true"
+        class="w-[46px] h-[46px] rounded-[13px] object-cover"
+        loading="lazy"
+        @error="imgBroken = true"
       />
-      <div v-else class="w-12 h-12 rounded-lg bg-gradient-to-br from-ios-blue to-purple-500 flex items-center justify-center text-white font-bold text-lg flex-shrink-0">
-        {{ station.name.charAt(0).toUpperCase() }}
+      <div v-else class="w-[46px] h-[46px] rounded-[13px] cover-fallback text-[16px]">
+        {{ initial }}
       </div>
+      <span v-if="isCurrent && playerStore.isPlaying" class="eq" aria-hidden="true">
+        <i /><i /><i />
+      </span>
+    </div>
 
-      <div class="flex-1 min-w-0">
-        <div class="flex items-center gap-2 min-w-0">
-          <h3 class="font-medium text-ios-dark-gray dark:text-dark-text truncate">{{ station.name }}</h3>
-          <span
-            v-if="isDead"
-            class="shrink-0 text-[10px] px-1.5 py-0.5 rounded-full bg-ios-red/10 text-ios-red"
-          >无响应</span>
-        </div>
-        <p class="text-sm text-ios-gray dark:text-dark-secondary truncate">{{ station.country }}</p>
-        <div class="flex gap-1 mt-1">
-          <span v-for="tag in tags.slice(0, 2)" :key="tag" class="text-xs px-2 py-0.5 bg-gray-100 dark:bg-dark-gray rounded-full text-ios-gray dark:text-dark-secondary">
-            {{ tag }}
-          </span>
-        </div>
+    <!-- 文字 -->
+    <div class="min-w-0 flex-1">
+      <div class="flex items-center gap-2 min-w-0">
+        <h3 class="text-[14.5px] font-semibold t1 truncate leading-tight">{{ station.name }}</h3>
+        <span v-if="isDead" class="dead-chip">无响应</span>
       </div>
+      <p class="text-[12px] t3 truncate leading-tight mt-[4px]">{{ meta }}</p>
+    </div>
 
-      <div class="flex items-center gap-2">
-        <button @click.stop="toggleFavorite" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-dark-gray">
-          <HeartIcon class="w-5 h-5" :class="isFavorited ? 'text-ios-red fill-current' : 'text-ios-gray dark:text-dark-secondary'" />
-        </button>
-        <button
-          @click.stop="handlePlay"
-          :disabled="isDead"
-          class="p-2 rounded-full transition-colors"
-          :class="isDead ? 'bg-gray-300 dark:bg-dark-gray text-white/70 cursor-not-allowed' : 'bg-ios-blue text-white hover:bg-blue-600'"
-          :title="isDead ? '该电台当前无响应' : '播放'"
-        >
-          <PlayIcon v-if="!isCurrentPlaying" class="w-4 h-4" />
-          <PauseIcon v-else class="w-4 h-4" />
-        </button>
-      </div>
+    <!-- 操作 -->
+    <div class="flex items-center gap-1 shrink-0" @click.stop>
+      <button class="icon-btn" :title="isFav ? '取消收藏' : '收藏'" @click="toggleFavorite">
+        <HeartIcon
+          class="w-[18px] h-[18px]"
+          :class="isFav ? 'fill-current' : ''"
+          :style="isFav ? 'color: var(--danger)' : ''"
+        />
+      </button>
+      <button
+        class="card-play"
+        :disabled="isDead"
+        :title="isDead ? '该电台当前无响应' : isCurrent && playerStore.isPlaying ? '暂停' : '播放'"
+        @click="handlePlay"
+      >
+        <PauseIcon v-if="isCurrent && playerStore.isPlaying" class="w-[16px] h-[16px]" />
+        <PlayIcon v-else class="w-[16px] h-[16px]" />
+      </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePlayerStore } from '@/stores/player'
 import { useRadioStore } from '@/stores/radio'
@@ -68,20 +73,55 @@ const playerStore = usePlayerStore()
 const radioStore = useRadioStore()
 const favoritesStore = useFavoritesStore()
 const toastStore = useToastStore()
-const showFallback = ref(false)
 
-const tags = computed(() => {
-  if (!props.station.tags) return []
-  return props.station.tags.split(',').map(t => t.trim()).filter(Boolean)
-})
+const imgBroken = ref(false)
 
-const isFavorited = computed(() => favoritesStore.isFavorite(props.station.stationuuid))
-const isCurrentPlaying = computed(() => 
-  playerStore.currentStation?.stationuuid === props.station.stationuuid && playerStore.isPlaying
+const initial = computed(() => (props.station.name || '?').charAt(0).toUpperCase())
+
+const isFav = computed(() => favoritesStore.isFavorite(props.station.stationuuid))
+
+const isCurrent = computed(
+  () => playerStore.currentStation?.stationuuid === props.station.stationuuid
 )
-// 后台预检结果：dead 表示这条流当前连不上，标灰禁点
+
+// 后台预检：dead 表示这条流当前连不上，标灰禁点
 const probeStatus = computed(() => radioStore.getProbeStatus(props.station.stationuuid))
 const isDead = computed(() => probeStatus.value === 'dead')
+
+// 副标题：地区 · 分类（英文 tag 映射成中文，别把 M3U8 这种内部名词摆给用户）
+const TAG_LABELS: Record<string, string> = {
+  music: '音乐',
+  news: '新闻',
+  traffic: '交通',
+  culture: '文艺',
+  economy: '财经',
+  sports: '体育',
+  story: '评书',
+  life: '生活',
+  countryside: '乡村',
+  education: '教育',
+  ethnic: '民族'
+}
+
+const meta = computed(() => {
+  const s = props.station
+  const bits: string[] = []
+  if (s.country) bits.push(s.country)
+  else if (s.state) bits.push(s.state)
+  const firstTag = (s.tags || '')
+    .split(',')
+    .map(t => t.trim())
+    .filter(Boolean)[0]
+  if (firstTag) bits.push(TAG_LABELS[firstTag] || firstTag)
+  return bits.join(' · ') || '直播电台'
+})
+
+watch(
+  () => props.station.stationuuid,
+  () => {
+    imgBroken.value = false
+  }
+)
 
 const goToDetail = () => {
   router.push(`/station/${props.station.stationuuid}`)
@@ -89,7 +129,7 @@ const goToDetail = () => {
 
 const toggleFavorite = () => {
   favoritesStore.toggleFavorite(props.station)
-  toastStore.showInfo(isFavorited.value ? '已取消收藏' : '已添加收藏')
+  toastStore.showInfo(isFav.value ? '已取消收藏' : '已添加收藏')
 }
 
 const handlePlay = async () => {
@@ -97,14 +137,120 @@ const handlePlay = async () => {
     toastStore.showError('该电台当前无响应，换一个试试')
     return
   }
-  if (isCurrentPlaying.value) {
+  if (isCurrent.value && playerStore.isPlaying) {
     playerStore.pauseStation()
-  } else {
-    try {
-      await playerStore.playStation(props.station)
-    } catch (e) {
-      toastStore.showError('播放失败，请检查网络或电台源')
-    }
+    return
+  }
+  try {
+    await playerStore.playStation(props.station)
+  } catch {
+    toastStore.showError('播放失败，请检查网络或电台源')
   }
 }
 </script>
+
+<style scoped>
+.station-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  cursor: pointer;
+  outline: none;
+}
+
+.station-card:focus-visible {
+  box-shadow: 0 0 0 4px var(--brand-weak);
+}
+
+.station-card.is-current {
+  border-color: color-mix(in srgb, var(--brand) 45%, var(--line));
+}
+
+.station-card.is-dead {
+  opacity: 0.55;
+  filter: saturate(0.35);
+}
+
+.dead-chip {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 999px;
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+.card-play {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+html.dark .card-play {
+  color: #06121f;
+}
+.card-play:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.card-play:active:not(:disabled) {
+  transform: scale(0.92);
+}
+.card-play:disabled {
+  background: var(--line-strong);
+  color: var(--text-3);
+  cursor: not-allowed;
+}
+html.dark .card-play:disabled {
+  color: var(--text-3);
+}
+
+/* 播放中的三根跳动音柱 */
+.eq {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+  padding: 2px 3px;
+  border-radius: 999px;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+}
+.eq i {
+  display: block;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--brand);
+  animation: eq 0.9s ease-in-out infinite;
+}
+.eq i:nth-child(1) {
+  height: 4px;
+  animation-delay: 0s;
+}
+.eq i:nth-child(2) {
+  height: 8px;
+  animation-delay: 0.18s;
+}
+.eq i:nth-child(3) {
+  height: 5px;
+  animation-delay: 0.36s;
+}
+@keyframes eq {
+  0%,
+  100% {
+    transform: scaleY(0.5);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+</style>

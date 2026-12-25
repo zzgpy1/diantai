@@ -1,99 +1,143 @@
 <template>
-  <div class="min-h-screen bg-ios-light-gray dark:bg-dark-bg pb-24">
-    <header class="sticky top-0 z-10 bg-white/80 dark:bg-dark-surface/80 backdrop-blur-lg border-b border-gray-200 dark:border-dark-gray px-4 py-4">
-      <div class="max-w-6xl mx-auto flex items-center gap-4">
+  <div class="min-h-screen">
+    <header class="page-head">
+      <div class="page-head-inner">
         <BackButton />
-        <h1 class="text-xl font-bold text-ios-dark-gray dark:text-dark-text">{{ $t('settings.title') }}</h1>
+        <h1 class="title-lg flex-1 truncate">设置</h1>
       </div>
     </header>
 
-    <div class="max-w-6xl mx-auto px-4 py-6 space-y-4">
-      <!-- 1. 主题 -->
-      <div class="ios-card p-4">
-        <div class="flex items-center justify-between">
-          <div>
-            <h3 class="font-medium text-ios-dark-gray dark:text-dark-text">{{ $t('settings.theme') }}</h3>
-            <p class="text-sm text-ios-gray dark:text-dark-secondary">{{ $t('settings.light') }} / {{ $t('settings.dark') }}</p>
+    <div class="page py-4 md:py-6">
+      <div class="settings-wrap">
+        <!-- 外观 -->
+        <div>
+          <div class="set-group-label">外观</div>
+          <div class="set-group">
+            <div class="set-row">
+              <div>
+                <h3 class="set-title">主题</h3>
+                <p class="set-sub">{{ isDark ? '深色模式' : '浅色模式' }}</p>
+              </div>
+              <div class="seg">
+                <button
+                  class="seg-btn"
+                  :class="{ 'seg-on': !isDark }"
+                  @click="setTheme('light')"
+                >
+                  <SunIcon class="w-[15px] h-[15px]" />
+                  浅色
+                </button>
+                <button class="seg-btn" :class="{ 'seg-on': isDark }" @click="setTheme('dark')">
+                  <MoonIcon class="w-[15px] h-[15px]" />
+                  深色
+                </button>
+              </div>
+            </div>
+
+            <div class="set-row">
+              <div>
+                <h3 class="set-title">语言</h3>
+                <p class="set-sub">{{ currentLanguageName }}</p>
+              </div>
+              <div class="seg">
+                <button
+                  class="seg-btn"
+                  :class="{ 'seg-on': language === 'zh' }"
+                  @click="changeLanguage('zh')"
+                >
+                  中文
+                </button>
+                <button
+                  class="seg-btn"
+                  :class="{ 'seg-on': language === 'en' }"
+                  @click="changeLanguage('en')"
+                >
+                  EN
+                </button>
+              </div>
+            </div>
           </div>
-          <ThemeToggle />
         </div>
-      </div>
 
-      <!-- 2. 语言 -->
-      <div class="ios-card p-4">
-        <div class="flex items-center justify-between">
-          <div>
-            <h3 class="font-medium text-ios-dark-gray dark:text-dark-text">{{ $t('settings.language') }}</h3>
-            <p class="text-sm text-ios-gray dark:text-dark-secondary">{{ currentLanguageName }}</p>
+        <!-- 播放 -->
+        <div>
+          <div class="set-group-label">播放</div>
+          <div class="set-group">
+            <div class="set-row">
+              <div>
+                <h3 class="set-title">音量</h3>
+                <p class="set-sub tnum">{{ Math.round(volume * 100) }}%</p>
+              </div>
+              <div class="flex items-center gap-2 w-[150px] md:w-[210px] shrink-0">
+                <SpeakerXMarkIcon class="w-[16px] h-[16px] t3 shrink-0" />
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  :value="volume"
+                  class="slider flex-1"
+                  @input="onVolumeChange"
+                />
+                <SpeakerWaveIcon class="w-[16px] h-[16px] t3 shrink-0" />
+              </div>
+            </div>
+
+            <SleepTimerInline />
+
+            <div class="set-row">
+              <div>
+                <h3 class="set-title">自动连播</h3>
+                <p class="set-sub">一个台断了自动换下一个</p>
+              </div>
+              <button
+                class="switch"
+                :class="{ 'switch-on': autoPlayNext }"
+                role="switch"
+                :aria-checked="autoPlayNext"
+                @click="toggleAutoPlay"
+              >
+                <span class="switch-dot" />
+              </button>
+            </div>
           </div>
-          <select v-model="language" @change="changeLanguage" class="px-3 py-1 rounded-ios border border-gray-200 dark:border-dark-gray bg-white dark:bg-dark-card text-ios-dark-gray dark:text-dark-text">
-            <option value="zh">中文</option>
-            <option value="en">English</option>
-          </select>
         </div>
-      </div>
 
-      <!-- 3. 音量 -->
-      <div class="ios-card p-4">
-        <h3 class="font-medium text-ios-dark-gray dark:text-dark-text mb-3">{{ $t('settings.volume') }}</h3>
-        <input
-          type="range"
-          min="0"
-          max="1"
-          step="0.05"
-          :value="volume"
-          @input="onVolumeChange"
-          class="w-full accent-ios-blue"
-        />
-        <div class="flex justify-between text-sm text-ios-gray dark:text-dark-secondary mt-1">
-          <span>0%</span>
-          <span>{{ Math.round(volume * 100) }}%</span>
-          <span>100%</span>
-        </div>
-      </div>
-
-      <!-- 4. 睡眠定时器 -->
-      <div class="ios-card p-4">
-        <SleepTimer />
-      </div>
-
-      <!-- 5. 自动播放 -->
-      <div class="ios-card p-4">
-        <div class="flex items-center justify-between">
-          <div>
-            <h3 class="font-medium text-ios-dark-gray dark:text-dark-text">{{ $t('settings.autoPlayNext') }}</h3>
-          </div>
-          <label class="relative inline-flex items-center cursor-pointer">
-            <input type="checkbox" v-model="autoPlayNext" @change="saveSettings" class="sr-only peer">
-            <div class="w-11 h-6 bg-gray-200 peer-focus:ring-2 peer-focus:ring-ios-blue rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-ios-blue"></div>
-          </label>
-        </div>
-      </div>
-
-      <!-- 6. 关于（移除更新相关） -->
-      <div class="ios-card p-4">
-        <h3 class="font-medium text-ios-dark-gray dark:text-dark-text">{{ $t('settings.about') }}</h3>
-        <div class="mt-2 space-y-1 text-sm text-ios-gray dark:text-dark-secondary">
-          <p>{{ $t('settings.version') }}: {{ appVersion }}</p>
-          <p>设备类型: {{ deviceType }}</p>
-          <p>
-            <span>GitHub: </span>
-            <a 
-              href="https://github.com/zzgpy1/diantai" 
-              target="_blank" 
+        <!-- 关于 -->
+        <div>
+          <div class="set-group-label">关于</div>
+          <div class="set-group">
+            <div class="set-row">
+              <span class="set-title">版本</span>
+              <span class="text-[13px] t2 tnum">v{{ appVersion }}</span>
+            </div>
+            <div class="set-row">
+              <span class="set-title">运行环境</span>
+              <span class="text-[13px] t2">{{ deviceType }}</span>
+            </div>
+            <div class="set-row">
+              <span class="set-title">音源</span>
+              <span class="text-[13px] t2">国内官方 CDN</span>
+            </div>
+            <a
+              class="set-row"
+              href="https://github.com/zzgpy1/diantai"
+              target="_blank"
               rel="noopener noreferrer"
-              class="text-ios-blue hover:underline"
             >
-              zzgpy1/diantai
+              <span class="set-title">项目主页</span>
+              <span class="flex items-center gap-1 text-[13px]" style="color: var(--brand)">
+                zzgpy1/diantai
+                <ArrowTopRightOnSquareIcon class="w-[14px] h-[14px]" />
+              </span>
             </a>
-          </p>
-          <p>数据来源: Radio Browser</p>
-          <p>© {{ currentYear }} 国内电台</p>
+            <div class="set-row">
+              <span class="text-[12px] t3">© {{ currentYear }} 国内电台 · 仅用于个人收听</span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
-
-    <PlayerBar />
   </div>
 </template>
 
@@ -103,9 +147,14 @@ import { useI18n } from 'vue-i18n'
 import { useSettingsStore } from '@/stores/settings'
 import { usePlayerStore } from '@/stores/player'
 import BackButton from '@/components/common/BackButton.vue'
-import ThemeToggle from '@/components/common/ThemeToggle.vue'
-import SleepTimer from '@/components/common/SleepTimer.vue'
-import PlayerBar from '@/components/common/PlayerBar.vue'
+import SleepTimerInline from '@/components/common/SleepTimer.vue'
+import {
+  SunIcon,
+  MoonIcon,
+  SpeakerWaveIcon,
+  SpeakerXMarkIcon,
+  ArrowTopRightOnSquareIcon
+} from '@heroicons/vue/24/outline'
 import pkg from '@/../package.json'
 import { platform } from '@/utils/platform'
 
@@ -119,21 +168,23 @@ const autoPlayNext = ref(settingsStore.autoPlayNext)
 const appVersion = pkg.version
 const currentYear = new Date().getFullYear()
 
-// 设备类型
+const isDark = computed(() => settingsStore.theme === 'dark')
+
 const deviceType = computed(() => {
   const plat = platform.getPlatform()
-  if (plat === 'electron') return '电脑端 (Electron)'
-  if (plat === 'capacitor') return '移动端 (Android)'
-  return '网页端'
+  if (plat === 'electron') return '电脑端'
+  if (plat === 'capacitor') return 'Android'
+  return '网页'
 })
 
-const currentLanguageName = computed(() => {
-  return language.value === 'zh' ? '中文' : 'English'
-})
+const currentLanguageName = computed(() => (language.value === 'zh' ? '简体中文' : 'English'))
 
-const changeLanguage = () => {
-  settingsStore.setLanguage(language.value)
-  locale.value = language.value
+const setTheme = (mode: 'light' | 'dark') => settingsStore.setTheme(mode)
+
+const changeLanguage = (lang: string) => {
+  language.value = lang
+  settingsStore.setLanguage(lang)
+  locale.value = lang
 }
 
 const onVolumeChange = (e: Event) => {
@@ -143,8 +194,99 @@ const onVolumeChange = (e: Event) => {
   settingsStore.setVolume(volume.value)
 }
 
-const saveSettings = () => {
+const toggleAutoPlay = () => {
+  autoPlayNext.value = !autoPlayNext.value
   settingsStore.autoPlayNext = autoPlayNext.value
   localStorage.setItem('autoPlayNext', String(autoPlayNext.value))
 }
 </script>
+
+<style scoped>
+.settings-wrap {
+  max-width: 720px;
+  margin-inline: auto;
+}
+
+/* 分段控件 */
+.seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--card-2);
+  border: 1px solid var(--line);
+  flex-shrink: 0;
+}
+.seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding-inline: 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--text-2);
+  transition: all 0.16s ease;
+}
+.seg-on {
+  color: var(--text);
+  background: var(--card);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+
+/* 开关 */
+.switch {
+  position: relative;
+  width: 46px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--line-strong);
+  transition: background 0.18s ease;
+  flex-shrink: 0;
+}
+.switch-on {
+  background: var(--brand);
+}
+.switch-dot {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 0.18s ease;
+}
+.switch-on .switch-dot {
+  transform: translateX(18px);
+}
+
+/* 音量滑杆 */
+.slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--line-strong);
+  outline: none;
+}
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+.slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: #fff;
+  cursor: pointer;
+}
+</style>

@@ -1,11 +1,6 @@
 <template>
-  <button
-    v-if="show"
-    @click="goBack"
-    class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-dark-gray transition-colors"
-    :title="$t('common.back')"
-  >
-    <ArrowLeftIcon class="w-5 h-5 text-ios-gray dark:text-dark-secondary" />
+  <button v-if="show" class="icon-btn shrink-0" :title="$t('common.back')" @click="goBack">
+    <ArrowLeftIcon class="w-[19px] h-[19px]" />
   </button>
 </template>
 
@@ -20,6 +15,7 @@ const router = useRouter()
 const show = computed(() => route.path !== '/')
 
 const goBack = () => {
-  router.push('/')
+  if (window.history.length > 1) router.back()
+  else router.push('/')
 }
 </script>

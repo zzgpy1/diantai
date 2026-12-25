@@ -1,55 +1,80 @@
 <template>
-  <div>
-    <div class="flex items-center justify-between">
-      <div>
-        <h3 class="font-medium text-ios-dark-gray dark:text-dark-text">{{ $t('settings.sleepTimer') }}</h3>
-        <p v-if="hasActiveTimer" class="text-sm text-blue-600 dark:text-blue-400">
-          剩余 {{ remainingText }}
-        </p>
-        <p v-else class="text-sm text-ios-gray dark:text-dark-secondary">未设置</p>
-      </div>
-      <button @click="showDialog = true" class="px-4 py-2 bg-ios-blue text-white rounded-ios hover:bg-blue-600">
-        {{ hasActiveTimer ? '修改' : '设置' }}
-      </button>
+  <div class="set-row">
+    <!-- 设置页里的一行：与其它设置项同一口径 -->
+    <div class="min-w-0">
+      <h3 class="set-title">睡眠定时</h3>
+      <p class="set-sub tnum" :style="hasActiveTimer ? 'color: var(--brand)' : ''">
+        {{ hasActiveTimer ? '剩余 ' + remainingText : '未设置' }}
+      </p>
     </div>
+    <button class="pill" @click="showDialog = true">
+      <ClockIcon class="w-[14px] h-[14px]" />
+      {{ hasActiveTimer ? '修改' : '设置' }}
+    </button>
 
-    <!-- 弹窗 -->
+    <!-- 弹层 -->
     <Teleport to="body">
-      <div v-if="showDialog" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50" @click.self="showDialog = false">
-        <div class="bg-white dark:bg-dark-card rounded-ios p-6 max-w-sm w-full mx-4 shadow-xl">
+      <div
+        v-if="showDialog"
+        class="fixed inset-0 z-[60] flex items-end md:items-center justify-center p-0 md:p-4"
+        style="background: rgba(0, 0, 0, 0.42)"
+        @click.self="showDialog = false"
+      >
+        <div class="sheet card w-full md:max-w-[380px] p-5">
           <div class="flex items-center justify-between mb-4">
-            <h3 class="text-lg font-semibold text-ios-dark-gray dark:text-dark-text">{{ $t('settings.sleepTimer') }}</h3>
-            <button @click="showDialog = false" class="p-1 rounded-full hover:bg-gray-100 dark:hover:bg-dark-gray">
-              <XMarkIcon class="w-5 h-5 text-ios-gray" />
+            <h3 class="title-lg">睡眠定时</h3>
+            <button class="icon-btn" @click="showDialog = false">
+              <XMarkIcon class="w-[18px] h-[18px]" />
             </button>
           </div>
 
-          <div v-if="hasActiveTimer" class="mb-4 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-            <div class="flex items-center justify-between">
-              <span class="text-sm text-blue-700 dark:text-blue-300">{{ $t('settings.timerActive') }}</span>
-              <span class="text-sm font-medium text-blue-700 dark:text-blue-300">{{ remainingText }}</span>
-            </div>
+          <div
+            v-if="hasActiveTimer"
+            class="flex items-center justify-between px-3 py-2.5 rounded-[12px] mb-4"
+            style="background: var(--brand-weak)"
+          >
+            <span class="text-[13px] font-medium" style="color: var(--brand)">计时中</span>
+            <span class="text-[13px] font-semibold tnum" style="color: var(--brand)">{{ remainingText }}</span>
           </div>
 
-          <div class="grid grid-cols-3 gap-2 mb-4">
-            <button v-for="opt in timerOptions" :key="opt" @click="setTimer(opt)"
-              class="p-3 rounded-lg border border-gray-200 dark:border-dark-gray text-center hover:bg-gray-50 dark:hover:bg-dark-gray">
-              <div class="text-lg font-semibold text-ios-dark-gray dark:text-dark-text">{{ opt }}</div>
-              <div class="text-xs text-ios-gray dark:text-dark-secondary">{{ $t('settings.minutes') }}</div>
+          <div class="grid grid-cols-3 gap-2 mb-3">
+            <button
+              v-for="opt in timerOptions"
+              :key="opt"
+              class="chip-btn"
+              @click="setTimer(opt)"
+            >
+              <span class="text-[17px] font-semibold tnum t1">{{ opt }}</span>
+              <span class="text-[10px] t3">分钟</span>
             </button>
           </div>
 
           <div class="flex gap-2">
-            <input v-model.number="customMinutes" type="number" min="1" max="480" placeholder="自定义"
-              class="flex-1 px-3 py-2 border border-gray-200 dark:border-dark-gray rounded-lg bg-white dark:bg-dark-card text-ios-dark-gray dark:text-dark-text" />
-            <button @click="setTimer(customMinutes)" :disabled="!customMinutes || customMinutes < 1"
-              class="px-4 py-2 bg-ios-blue text-white rounded-lg hover:bg-blue-600 disabled:opacity-50">
-              {{ $t('settings.setTimer') }}
+            <input
+              v-model.number="customMinutes"
+              type="number"
+              min="1"
+              max="480"
+              placeholder="自定义分钟"
+              class="flex-1 h-11 px-3 rounded-[12px] text-[14px] outline-none"
+              style="background: var(--card-2); border: 1px solid var(--line); color: var(--text)"
+            />
+            <button
+              class="btn-primary !h-11 !px-5 !text-[14px]"
+              :disabled="!customMinutes || customMinutes < 1"
+              @click="setTimer(customMinutes)"
+            >
+              开始
             </button>
           </div>
 
-          <button v-if="hasActiveTimer" @click="cancelTimer" class="w-full mt-4 p-3 border border-red-500 text-red-500 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20">
-            {{ $t('settings.cancelTimer') }}
+          <button
+            v-if="hasActiveTimer"
+            class="w-full h-11 mt-3 rounded-[12px] text-[14px] font-medium"
+            style="color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent)"
+            @click="cancelTimer"
+          >
+            取消定时
           </button>
         </div>
       </div>
@@ -60,7 +85,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { usePlayerStore } from '@/stores/player'
-import { XMarkIcon } from '@heroicons/vue/24/outline'
+import { XMarkIcon, ClockIcon } from '@heroicons/vue/24/outline'
 
 const playerStore = usePlayerStore()
 const showDialog = ref(false)
@@ -70,7 +95,7 @@ const timerOptions = [15, 30, 45, 60, 90, 120]
 const hasActiveTimer = computed(() => playerStore.sleepTimer !== null)
 const remainingText = computed(() => {
   const mins = Math.floor(playerStore.sleepTimerRemaining || 0)
-  const secs = Math.round((playerStore.sleepTimerRemaining || 0) % 1 * 60)
+  const secs = Math.round(((playerStore.sleepTimerRemaining || 0) % 1) * 60)
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
 })
 
@@ -86,3 +111,34 @@ const cancelTimer = () => {
   showDialog.value = false
 }
 </script>
+
+<style scoped>
+.sheet {
+  border-radius: 22px 22px 0 0;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 768px) {
+  .sheet {
+    border-radius: 22px;
+  }
+}
+
+.chip-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 10px 0;
+  border-radius: 12px;
+  background: var(--card-2);
+  border: 1px solid var(--line);
+  transition: all 0.16s ease;
+}
+.chip-btn:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+.chip-btn:active {
+  transform: scale(0.97);
+}
+</style>

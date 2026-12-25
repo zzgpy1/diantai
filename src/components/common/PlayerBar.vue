@@ -1,80 +1,196 @@
 <template>
-  <div v-if="playerStore.currentStation" class="fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-dark-surface/95 backdrop-blur-lg border-t border-gray-200 dark:border-dark-gray px-4 py-3">
-    <div class="max-w-6xl mx-auto flex items-center gap-4">
-      <!-- 电台信息 -->
-      <div class="flex items-center gap-3 flex-1 min-w-0">
-        <img
-          v-if="playerStore.currentStation.favicon"
-          :src="playerStore.currentStation.favicon"
-          :alt="playerStore.currentStation.name"
-          class="w-12 h-12 rounded-lg object-cover"
-          @error="showFallback = true"
-        />
-        <div v-else class="w-12 h-12 rounded-lg bg-gradient-to-br from-ios-blue to-purple-500 flex items-center justify-center text-white font-bold text-lg">
-          {{ playerStore.currentStation.name.charAt(0).toUpperCase() }}
-        </div>
-        <div class="min-w-0">
-          <h4 class="font-medium text-ios-dark-gray dark:text-dark-text truncate">{{ playerStore.currentStation.name }}</h4>
-          <p class="text-sm text-ios-gray dark:text-dark-secondary truncate">{{ playerStore.currentStation.country }}</p>
-        </div>
-      </div>
-
-      <!-- 控制按钮 -->
-      <div class="flex items-center gap-3">
-        <!-- 收藏 -->
-        <button @click="toggleFavorite" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-dark-gray">
-          <HeartIcon class="w-5 h-5" :class="playerStore.isFavorite ? 'text-ios-red fill-current' : 'text-ios-gray dark:text-dark-secondary'" />
-        </button>
-
-        <!-- 播放/暂停 -->
-        <button @click="playerStore.togglePlayback" class="p-3 bg-ios-blue text-white rounded-full hover:bg-blue-600 transition-all active:scale-95">
-          <PlayIcon v-if="!playerStore.isPlaying" class="w-5 h-5" />
-          <PauseIcon v-else class="w-5 h-5" />
-        </button>
-
-        <!-- 关闭 -->
-        <button @click="playerStore.stopStation" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-dark-gray">
-          <XMarkIcon class="w-5 h-5 text-ios-gray dark:text-dark-secondary" />
-        </button>
-      </div>
+  <div v-if="playerStore.currentStation" class="playerbar">
+    <!-- 顶部 2px 进度细线：直播没有可控 seek，只做状态指示 -->
+    <div class="progress-track" v-if="progressVisible">
+      <div class="progress-fill" :style="{ width: progressPct + '%' }" />
     </div>
 
-    <!-- 进度条 -->
-    <div class="max-w-6xl mx-auto mt-2">
-      <input
-        type="range"
-        min="0"
-        :max="playerStore.duration || 100"
-        :value="playerStore.currentTime"
-        @input="handleSeek"
-        class="w-full h-1 bg-gray-200 dark:bg-dark-gray rounded-full appearance-none cursor-pointer accent-ios-blue"
-      />
-      <div class="flex justify-between text-xs text-ios-gray dark:text-dark-secondary mt-1">
-        <span>{{ playerStore.formatTime(playerStore.currentTime) }}</span>
-        <span>{{ playerStore.formatTime(playerStore.duration) }}</span>
+    <div class="page flex items-center gap-3 h-full">
+      <!-- 封面 -->
+      <div class="relative shrink-0">
+        <img
+          v-if="playerStore.currentStation.favicon && !imgBroken"
+          :src="playerStore.currentStation.favicon"
+          :alt="playerStore.currentStation.name"
+          class="w-11 h-11 rounded-[12px] object-cover"
+          @error="imgBroken = true"
+        />
+        <div v-else class="w-11 h-11 rounded-[12px] cover-fallback text-[15px]">
+          {{ initial }}
+        </div>
+        <span v-if="playerStore.isPlaying" class="playing-dot" />
+      </div>
+
+      <!-- 名称 / 状态 -->
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center gap-2">
+          <h4 class="text-[14px] font-semibold t1 truncate leading-tight">
+            {{ playerStore.currentStation.name }}
+          </h4>
+          <span v-if="playerStore.isPlaying" class="live-chip">直播中</span>
+        </div>
+        <p class="text-[12px] t3 truncate leading-tight mt-[3px]">{{ subtitle }}</p>
+      </div>
+
+      <!-- 控制 -->
+      <div class="flex items-center gap-1 shrink-0">
+        <button class="icon-btn" :title="isFav ? '取消收藏' : '收藏'" @click="toggleFavorite">
+          <HeartIcon
+            class="w-[19px] h-[19px]"
+            :class="isFav ? 'fill-current' : ''"
+            :style="isFav ? 'color: var(--danger)' : ''"
+          />
+        </button>
+
+        <button class="play-btn" :title="playerStore.isPlaying ? '暂停' : '播放'" @click="playerStore.togglePlayback">
+          <PauseIcon v-if="playerStore.isPlaying" class="w-[19px] h-[19px]" />
+          <PlayIcon v-else class="w-[19px] h-[19px]" />
+        </button>
+
+        <button class="icon-btn" title="关闭" @click="playerStore.stopStation">
+          <XMarkIcon class="w-[19px] h-[19px]" />
+        </button>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { usePlayerStore } from '@/stores/player'
 import { useFavoritesStore } from '@/stores/favorites'
 import { PlayIcon, PauseIcon, HeartIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 
 const playerStore = usePlayerStore()
 const favoritesStore = useFavoritesStore()
-const showFallback = ref(false)
+const imgBroken = ref(false)
+
+const isFav = computed(() =>
+  playerStore.currentStation
+    ? favoritesStore.isFavorite(playerStore.currentStation.stationuuid)
+    : false
+)
+
+const initial = computed(() => (playerStore.currentStation?.name || '?').charAt(0).toUpperCase())
+
+const subtitle = computed(() => {
+  const s = playerStore.currentStation
+  if (!s) return ''
+  const place = s.country || s.state || ''
+  return place ? `${place} · 正在收听` : '正在收听'
+})
+
+// 直播流的 duration 常为 Infinity / NaN，这种就不画进度
+const progressVisible = computed(() => {
+  const d = playerStore.duration
+  return Number.isFinite(d) && d > 0
+})
+const progressPct = computed(() => {
+  const d = playerStore.duration
+  if (!Number.isFinite(d) || d <= 0) return 0
+  return Math.min(100, Math.max(0, (playerStore.currentTime / d) * 100))
+})
+
+watch(
+  () => playerStore.currentStation?.stationuuid,
+  () => {
+    imgBroken.value = false
+  }
+)
 
 const toggleFavorite = () => {
-  if (playerStore.currentStation) {
-    favoritesStore.toggleFavorite(playerStore.currentStation)
+  if (playerStore.currentStation) favoritesStore.toggleFavorite(playerStore.currentStation)
+}
+</script>
+
+<style scoped>
+.playerbar {
+  position: fixed;
+  z-index: 45;
+  left: 0;
+  right: 0;
+  bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+  height: 64px;
+  background: color-mix(in srgb, var(--bg-elev) 90%, transparent);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-top: 1px solid var(--line);
+}
+
+@media (min-width: 768px) {
+  .playerbar {
+    left: 232px;
+    bottom: 0;
+    height: 72px;
   }
 }
 
-const handleSeek = (e: Event) => {
-  const target = e.target as HTMLInputElement
-  playerStore.seek(parseFloat(target.value))
+.progress-track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--line);
 }
-</script>
+.progress-fill {
+  height: 100%;
+  background: var(--brand);
+  transition: width 0.35s linear;
+}
+
+.playing-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  background: var(--ok);
+  border: 2px solid var(--bg-elev);
+  box-shadow: 0 0 0 0 rgba(52, 199, 89, 0.5);
+  animation: pulse 1.8s ease-out infinite;
+}
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(52, 199, 89, 0.5);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(52, 199, 89, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(52, 199, 89, 0);
+  }
+}
+
+.play-btn {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+html.dark .play-btn {
+  color: #06121f;
+}
+.play-btn:hover {
+  filter: brightness(1.06);
+}
+.play-btn:active {
+  transform: scale(0.94);
+}
+
+.live-chip {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 999px;
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+</style>

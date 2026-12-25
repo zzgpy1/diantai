@@ -47,7 +47,7 @@ const router = createRouter({
 
 router.beforeEach((to, _from, next) => {
   if (to.meta.title) {
-    document.title = `${to.meta.title} - 全球电台`
+    document.title = to.path === '/' ? '国内电台' : `${to.meta.title} · 国内电台`
   }
   next()
 })

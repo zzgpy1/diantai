@@ -1,44 +1,47 @@
 <template>
-  <div class="min-h-screen bg-ios-light-gray dark:bg-dark-bg pb-24">
-    <header class="sticky top-0 z-10 bg-white/80 dark:bg-dark-surface/80 backdrop-blur-lg border-b border-gray-200 dark:border-dark-gray px-4 py-4">
-      <div class="max-w-6xl mx-auto flex items-center justify-between">
-        <div class="flex items-center gap-4">
-          <BackButton />
-          <h1 class="text-xl font-bold text-ios-dark-gray dark:text-dark-text">{{ $t('history.title') }}</h1>
-        </div>
-        <button v-if="history.length > 0" @click="clearAll" class="text-ios-red text-sm hover:underline">
-          {{ $t('history.clearAll') }}
+  <div class="min-h-screen">
+    <header class="page-head">
+      <div class="page-head-inner">
+        <BackButton />
+        <h1 class="title-lg flex-1 truncate">收听足迹</h1>
+        <button
+          v-if="history.length > 0"
+          class="text-[13px] font-medium"
+          style="color: var(--danger)"
+          @click="clearAll"
+        >
+          清空
         </button>
       </div>
     </header>
 
-    <div class="max-w-6xl mx-auto px-4 py-6">
-      <div v-if="history.length === 0" class="text-center py-16">
-        <ClockIcon class="w-16 h-16 text-ios-light-gray dark:text-dark-secondary mx-auto mb-4" />
-        <h3 class="text-lg font-medium text-ios-dark-gray dark:text-dark-text">{{ $t('history.empty') }}</h3>
-        <p class="text-ios-gray dark:text-dark-secondary mt-2">{{ $t('history.emptyHint') }}</p>
-        <router-link to="/" class="inline-block mt-4 px-6 py-2 bg-ios-blue text-white rounded-ios hover:bg-blue-600">
-          {{ $t('home.title') }}
-        </router-link>
+    <div class="page py-4 md:py-6">
+      <div v-if="history.length === 0" class="empty">
+        <div class="empty-icon">
+          <ClockIcon class="w-8 h-8" />
+        </div>
+        <h3 class="text-[15px] font-semibold t1 mt-4">还没有听过的记录</h3>
+        <p class="text-[12.5px] t3 mt-1.5">听过的电台会按日期记在这里</p>
+        <router-link to="/" class="btn-primary mt-5">去听电台</router-link>
       </div>
 
-      <div v-else>
-        <div v-for="group in groupedHistory" :key="group.date" class="mb-6">
-          <h3 class="text-sm font-semibold text-ios-gray dark:text-dark-secondary mb-3">{{ group.date }}</h3>
-          <div class="space-y-3">
+      <template v-else>
+        <section v-for="group in groupedHistory" :key="group.date" class="mb-5 last:mb-0">
+          <div class="flex items-center gap-2 mb-2">
+            <h3 class="section-label">{{ group.date }}</h3>
+            <span class="text-[11px] t3 tnum">{{ group.items.length }}</span>
+            <span class="flex-1 h-px" style="background: var(--line)" />
+          </div>
+          <div class="grid gap-2.5 md:grid-cols-2">
             <StationCard
               v-for="item in group.items"
               :key="item.timestamp"
               :station="item.station"
-              :history-timestamp="item.timestamp"
-              @remove="removeItem"
             />
           </div>
-        </div>
-      </div>
+        </section>
+      </template>
     </div>
-
-    <PlayerBar />
   </div>
 </template>
 
@@ -48,7 +51,6 @@ import { useHistoryStore } from '@/stores/history'
 import { useToastStore } from '@/stores/toast'
 import BackButton from '@/components/common/BackButton.vue'
 import StationCard from '@/components/common/StationCard.vue'
-import PlayerBar from '@/components/common/PlayerBar.vue'
 import { ClockIcon } from '@heroicons/vue/24/outline'
 
 const historyStore = useHistoryStore()
@@ -65,7 +67,7 @@ const groupedHistory = computed(() => {
   for (const item of history.value) {
     const date = new Date(item.timestamp)
     let label = date.toLocaleDateString('zh-CN')
-    
+
     if (date.toDateString() === today.toDateString()) {
       label = '今天'
     } else if (date.toDateString() === yesterday.toDateString()) {
@@ -83,11 +85,6 @@ const groupedHistory = computed(() => {
   return groups
 })
 
-const removeItem = (timestamp: number) => {
-  historyStore.removeFromHistory(timestamp)
-  toastStore.showInfo('已移除记录')
-}
-
 const clearAll = () => {
   if (confirm('确定要清空所有历史记录吗？')) {
     historyStore.clearHistory()
@@ -95,3 +92,21 @@ const clearAll = () => {
   }
 }
 </script>
+
+<style scoped>
+.empty {
+  padding: 64px 16px;
+  text-align: center;
+}
+.empty-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-inline: auto;
+  border-radius: 20px;
+  color: var(--text-3);
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+</style>

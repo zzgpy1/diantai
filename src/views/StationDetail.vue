@@ -1,77 +1,112 @@
 <template>
-  <div class="min-h-screen bg-ios-light-gray dark:bg-dark-bg pb-24">
-    <div v-if="loading" class="flex items-center justify-center h-64">
-      <div class="text-center">
-        <div class="inline-block w-8 h-8 border-4 border-ios-blue border-t-transparent rounded-full animate-spin"></div>
-        <p class="text-ios-gray dark:text-dark-secondary mt-2">{{ $t('common.loading') }}</p>
-      </div>
-    </div>
-
-    <div v-else-if="station" class="max-w-4xl mx-auto px-4 py-6">
-      <!-- 返回按钮 + 标题 -->
-      <div class="flex items-center gap-4 mb-4">
+  <div class="min-h-screen">
+    <header class="page-head">
+      <div class="page-head-inner">
         <BackButton />
+        <h1 class="title-lg flex-1 truncate">{{ station ? station.name : '电台详情' }}</h1>
+      </div>
+    </header>
+
+    <div class="page py-4 md:py-6">
+      <!-- 加载 -->
+      <div v-if="loading" class="max-w-[720px] mx-auto">
+        <div class="card p-6 flex items-center gap-4">
+          <div class="skeleton w-[88px] h-[88px] rounded-[24px]" />
+          <div class="flex-1 space-y-3">
+            <div class="skeleton h-4 w-2/3" />
+            <div class="skeleton h-3 w-1/3" />
+          </div>
+        </div>
       </div>
 
-      <div class="ios-card p-6 text-center">
-        <div class="w-24 h-24 mx-auto rounded-full overflow-hidden shadow-lg mb-4">
-          <img
-            v-if="station.favicon"
-            :src="station.favicon"
-            :alt="station.name"
-            class="w-full h-full object-cover"
-            @error="showFallback = true"
-          />
-          <div v-else class="w-full h-full bg-gradient-to-br from-ios-blue to-purple-500 flex items-center justify-center text-white text-3xl font-bold">
-            {{ station.name.charAt(0).toUpperCase() }}
+      <div v-else-if="station" class="max-w-[720px] mx-auto">
+        <!-- 主卡 -->
+        <div class="card p-5 md:p-6">
+          <div class="flex items-center gap-4">
+            <div class="relative shrink-0">
+              <img
+                v-if="station.favicon && !imgBroken"
+                :src="station.favicon"
+                :alt="station.name"
+                class="w-[88px] h-[88px] rounded-[24px] object-cover"
+                @error="imgBroken = true"
+              />
+              <div v-else class="w-[88px] h-[88px] rounded-[24px] cover-fallback text-[30px]">
+                {{ initial }}
+              </div>
+            </div>
+
+            <div class="min-w-0 flex-1">
+              <h1 class="text-[19px] font-bold t1 leading-tight truncate">{{ station.name }}</h1>
+              <p class="text-[13px] t3 mt-1">{{ subtitle }}</p>
+              <div class="flex flex-wrap gap-1.5 mt-2.5">
+                <span v-if="probeStatus === 'dead'" class="tag" style="color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent)">
+                  源无响应
+                </span>
+                <span v-if="probeStatus === 'ok'" class="tag" style="color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent)">
+                  源可用
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2.5 mt-5">
+            <button class="btn-primary flex-1" :disabled="probeStatus === 'dead'" @click="handlePlay">
+              <PauseIcon v-if="isCurrentPlaying" class="w-[17px] h-[17px]" />
+              <PlayIcon v-else class="w-[17px] h-[17px]" />
+              {{ isCurrentPlaying ? '暂停' : '收听' }}
+            </button>
+            <button class="btn-ghost !px-5" @click="toggleFavorite">
+              <HeartIcon
+                class="w-[17px] h-[17px]"
+                :class="isFavorited ? 'fill-current' : ''"
+                :style="isFavorited ? 'color: var(--danger)' : ''"
+              />
+              {{ isFavorited ? '已收藏' : '收藏' }}
+            </button>
           </div>
         </div>
 
-        <h1 class="text-2xl font-bold text-ios-dark-gray dark:text-dark-text">{{ station.name }}</h1>
-        <p class="text-ios-gray dark:text-dark-secondary">{{ station.country }}</p>
-        <p v-if="station.state" class="text-sm text-ios-gray dark:text-dark-secondary">{{ station.state }}</p>
-
-        <div class="flex flex-wrap justify-center gap-2 mt-4">
-          <span v-for="tag in tags" :key="tag" class="px-3 py-1 bg-gray-100 dark:bg-dark-gray rounded-full text-sm text-ios-gray dark:text-dark-secondary">
-            {{ tag }}
-          </span>
-        </div>
-
-        <div class="flex justify-center gap-4 mt-6">
-          <button @click="handlePlay" class="flex items-center gap-2 px-6 py-3 bg-ios-blue text-white rounded-ios hover:bg-blue-600 transition-colors">
-            <PlayIcon v-if="!isCurrentPlaying" class="w-5 h-5" />
-            <PauseIcon v-else class="w-5 h-5" />
-            {{ isCurrentPlaying ? $t('player.pause') : $t('player.play') }}
-          </button>
-
-          <button @click="toggleFavorite" class="flex items-center gap-2 px-6 py-3 border border-gray-200 dark:border-dark-gray rounded-ios hover:bg-gray-50 dark:hover:bg-dark-gray transition-colors">
-            <HeartIcon class="w-5 h-5" :class="isFavorited ? 'text-ios-red fill-current' : 'text-ios-gray dark:text-dark-secondary'" />
-            {{ isFavorited ? $t('player.favorited') : $t('player.favorite') }}
-          </button>
+        <!-- 信息 -->
+        <div class="mt-3">
+          <div class="set-group-label">电台信息</div>
+          <div class="set-group">
+            <div class="set-row">
+              <span class="set-title">地区</span>
+              <span class="text-[13px] t2">{{ station.country || '未知' }}{{ station.state ? ' · ' + station.state : '' }}</span>
+            </div>
+            <div class="set-row">
+              <span class="set-title">分类</span>
+              <span class="text-[13px] t2">{{ tagLabelList.length ? tagLabelList.join('、') : '综合' }}</span>
+            </div>
+            <div class="set-row">
+              <span class="set-title">传输</span>
+              <span class="text-[13px] t2">HLS 直播流</span>
+            </div>
+            <div class="set-row">
+              <span class="set-title">码率</span>
+              <span class="text-[13px] t2 tnum">{{ station.bitrate ? station.bitrate + ' kbps' : '自适应' }}</span>
+            </div>
+            <div class="set-row">
+              <span class="set-title">语言</span>
+              <span class="text-[13px] t2">{{ station.language || '中文' }}</span>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div class="ios-card p-4 mt-4">
-        <h3 class="font-medium text-ios-dark-gray dark:text-dark-text mb-2">技术信息</h3>
-        <div class="grid grid-cols-2 gap-2 text-sm">
-          <span class="text-ios-gray dark:text-dark-secondary">编码格式:</span>
-          <span class="text-ios-dark-gray dark:text-dark-text">{{ station.codec || '未知' }}</span>
-          <span class="text-ios-gray dark:text-dark-secondary">比特率:</span>
-          <span class="text-ios-dark-gray dark:text-dark-text">{{ station.bitrate ? `${station.bitrate} kbps` : '未知' }}</span>
-          <span class="text-ios-gray dark:text-dark-secondary">语言:</span>
-          <span class="text-ios-dark-gray dark:text-dark-text">{{ station.language || '未知' }}</span>
-          <span class="text-ios-gray dark:text-dark-secondary">投票:</span>
-          <span class="text-ios-dark-gray dark:text-dark-text">{{ station.votes || 0 }}</span>
-        </div>
+      <!-- 找不到 -->
+      <div v-else class="empty">
+        <SignalSlashIcon class="w-9 h-9 mx-auto mb-3 t3" />
+        <p class="text-[14px] font-medium t1">没有找到这个电台</p>
+        <router-link to="/" class="btn-primary mt-4">回首页</router-link>
       </div>
     </div>
-
-    <PlayerBar />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useRadioStore } from '@/stores/radio'
 import { usePlayerStore } from '@/stores/player'
@@ -79,8 +114,7 @@ import { useFavoritesStore } from '@/stores/favorites'
 import { useToastStore } from '@/stores/toast'
 import type { RadioStation } from '@/types/radio'
 import BackButton from '@/components/common/BackButton.vue'
-import PlayerBar from '@/components/common/PlayerBar.vue'
-import { PlayIcon, PauseIcon, HeartIcon } from '@heroicons/vue/24/outline'
+import { PlayIcon, PauseIcon, HeartIcon, SignalSlashIcon } from '@heroicons/vue/24/outline'
 
 const route = useRoute()
 const radioStore = useRadioStore()
@@ -90,28 +124,67 @@ const toastStore = useToastStore()
 
 const station = ref<RadioStation | null>(null)
 const loading = ref(true)
-const showFallback = ref(false)
+const imgBroken = ref(false)
+
+const initial = computed(() => (station.value?.name || '?').charAt(0).toUpperCase())
 
 const tags = computed(() => {
   if (!station.value?.tags) return []
-  return station.value.tags.split(',').map(t => t.trim()).filter(Boolean)
+  return station.value.tags
+    .split(',')
+    .map(t => t.trim())
+    .filter(Boolean)
 })
 
-const isFavorited = computed(() => {
-  if (!station.value) return false
-  return favoritesStore.isFavorite(station.value.stationuuid)
+const TAG_LABELS: Record<string, string> = {
+  music: '音乐',
+  news: '新闻',
+  traffic: '交通',
+  culture: '文艺',
+  economy: '财经',
+  sports: '体育',
+  story: '评书',
+  life: '生活',
+  countryside: '乡村',
+  education: '教育',
+  ethnic: '民族'
+}
+
+const tagLabelList = computed(() =>
+  tags.value.map(t => TAG_LABELS[t] || t)
+)
+
+const subtitle = computed(() => {
+  const s = station.value
+  if (!s) return ''
+  const bits: string[] = []
+  if (s.country) bits.push(s.country)
+  if (tagLabelList.value.length) bits.push(tagLabelList.value[0])
+  return bits.join(' · ') || '直播电台'
 })
 
-const isCurrentPlaying = computed(() => {
-  return playerStore.currentStation?.stationuuid === station.value?.stationuuid && playerStore.isPlaying
-})
+const probeStatus = computed(() =>
+  station.value ? radioStore.getProbeStatus(station.value.stationuuid) : 'unknown'
+)
+
+const isFavorited = computed(() =>
+  station.value ? favoritesStore.isFavorite(station.value.stationuuid) : false
+)
+
+const isCurrentPlaying = computed(
+  () => playerStore.currentStation?.stationuuid === station.value?.stationuuid && playerStore.isPlaying
+)
 
 const handlePlay = async () => {
   if (!station.value) return
   if (isCurrentPlaying.value) {
     playerStore.pauseStation()
-  } else {
+    return
+  }
+  try {
     await playerStore.playStation(station.value)
+  } catch {
+    toastStore.showError('播放失败，请稍后再试')
   }
 }
 
@@ -121,18 +194,48 @@ const toggleFavorite = () => {
   toastStore.showInfo(isFavorited.value ? '已取消收藏' : '已添加到收藏')
 }
 
+watch(
+  () => route.params.uuid,
+  () => {
+    imgBroken.value = false
+  }
+)
+
 onMounted(async () => {
   const uuid = route.params.uuid as string
   try {
     const result = await radioStore.getStationByUUID(uuid)
     if (result) {
       station.value = result
-      document.title = `${result.name} - 全球电台`
+      document.title = `${result.name} · 国内电台`
     }
-  } catch (error) {
+  } catch {
     toastStore.showError('加载电台详情失败')
   } finally {
     loading.value = false
   }
 })
 </script>
+
+<style scoped>
+.tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 550;
+  line-height: 1;
+  padding: 5px 8px;
+  border-radius: 999px;
+  color: var(--text-2);
+  background: var(--card-2);
+  border: 1px solid var(--line);
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty {
+  padding: 64px 16px;
+  text-align: center;
+}
+</style>
