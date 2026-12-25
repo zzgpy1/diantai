@@ -1,7 +1,12 @@
 {
   "name": "china-radio",
-  "version": "2.0.3",
+  "version": "2.0.4",
   "description": "国内电台 - 聆听中国",
+  "author": "zzgpy1",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zzgpy1/diantai.git"
+  },
   "main": "electron-build/main.js",
   "scripts": {
     "dev": "vite",
@@ -19,22 +24,23 @@
   },
   "dependencies": {
     "@capacitor/android": "^5.7.8",
+    "@capacitor/app": "^5.0.8",
     "@capacitor/core": "^5.7.8",
     "@capacitor/device": "^5.0.8",
     "@capacitor/haptics": "^5.0.8",
     "@capacitor/keyboard": "^5.0.9",
     "@capacitor/status-bar": "^5.0.8",
-    "@capacitor/app": "^5.0.8",
     "@headlessui/vue": "^1.7.16",
     "@heroicons/vue": "^2.0.18",
     "axios": "^1.6.2",
+    "electron-updater": "^6.1.7",
     "pinia": "^2.1.7",
     "vue": "^3.4.0",
     "vue-i18n": "^9.9.0",
-    "vue-router": "^4.2.5",
-    "electron-updater": "^6.1.7"
+    "vue-router": "^4.2.5"
   },
   "devDependencies": {
+    "@capacitor/cli": "^5.7.8",
     "@types/node": "^20.10.5",
     "@vitejs/plugin-vue": "^4.6.2",
     "autoprefixer": "^10.4.16",
