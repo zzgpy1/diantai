@@ -85,7 +85,7 @@ docker compose down         # 停止并移除容器
 
 ```bash
 npm run docker:build
-docker run -d -p 8080:80 --name diantai china-radio:latest
+docker run -d -p 8080:80 --name diantai diantai:latest
 ```
 
 **几点注意**

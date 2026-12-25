@@ -19,8 +19,8 @@
     "capacitor:sync": "npx cap sync",
     "capacitor:open": "npx cap open",
     "build:android": "npm run build && npx cap sync android && cd android && ./gradlew assembleDebug",
-    "docker:build": "docker build -f docker/Dockerfile -t china-radio:latest .",
-    "docker:push": "docker push china-radio:latest"
+    "docker:build": "docker build -f docker/Dockerfile -t diantai:latest .",
+    "docker:push": "docker push diantai:latest"
   },
   "dependencies": {
     "@capacitor/android": "^5.7.8",
