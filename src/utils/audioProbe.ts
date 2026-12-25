@@ -2,9 +2,12 @@ import { platform } from './platform'
 
 export type ProbeStatus = 'ok' | 'dead'
 
-const PROBE_TIMEOUT = 4500
-const PROBE_CONCURRENCY = 8
-const PROBE_LIMIT = 80
+// 10 秒：慢源首包能到 10 秒以上，卡太死会把能播的源误判成死的
+const PROBE_TIMEOUT = 10000
+const PROBE_CONCURRENCY = 6
+const PROBE_LIMIT = 120
+// 分批判定的粒度：一批全死时当误判处理
+const PROBE_BATCH_SIZE = 4
 
 /** https 页面里加载 http 流会被浏览器当混合内容直接拦掉，不必去试 */
 function isBlockedMixedContent(url: string): boolean {
@@ -94,10 +97,34 @@ export async function probeQueue<T>(
   await Promise.all(runners)
 }
 
+/**
+ * 分批探测，并给「整批全死」加保护。
+ * 网络一抖动，一批里的台会一起超时，这时候结果不可信——不能一次性把整页标成死台，
+ * 更要命的是会让人误以为台数腰斩。所以某批全判死时按误判处理，不采信、不落状态，
+ * 留到下一轮再摸。
+ */
+export async function probeInBatches<T>(
+  items: T[],
+  probeOne: (item: T) => Promise<string | null>,
+  apply: (item: T, availableUrl: string | null, trusted: boolean) => void,
+  batchSize = PROBE_BATCH_SIZE
+): Promise<void> {
+  for (let i = 0; i < items.length; i += batchSize) {
+    const batch = items.slice(i, i + batchSize)
+    const results: { item: T; url: string | null }[] = []
+    await probeQueue(batch, async item => {
+      results.push({ item, url: await probeOne(item) })
+    })
+    const allDead = results.length > 0 && results.every(r => !r.url)
+    for (const r of results) apply(r.item, r.url, !allDead)
+  }
+}
+
 export const probeConfig = {
   timeout: PROBE_TIMEOUT,
   concurrency: PROBE_CONCURRENCY,
   limit: PROBE_LIMIT,
+  batchSize: PROBE_BATCH_SIZE,
   /** web 端才有混合内容限制 */
   webOnly: platform.isWeb()
 }
