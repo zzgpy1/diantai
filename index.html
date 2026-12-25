@@ -2,15 +2,27 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.ico" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="国内电台 - 聆听中国高品质电台" />
-    <meta name="theme-color" content="#1a365d" />
-    <title>国内电台 - ChinaRadio</title>
-    <script type="module" crossorigin src="./assets/index-78c424c7.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/vendor-ccca5d66.js">
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="国内电台 · 央广、CRI、央视伴音与省市电台，点开即播" />
+    <meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0A0A0B" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <title>国内电台</title>
+    <style>
+      /* 首屏底色，避免加载时白闪 */
+      html {
+        background: #f4f5f7;
+      }
+      html.dark {
+        background: #0a0a0b;
+      }
+    </style>
+    <script type="module" crossorigin src="./assets/index-7aa79dce.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/vendor-939aa683.js">
     <link rel="modulepreload" crossorigin href="./assets/network-5688678b.js">
-    <link rel="stylesheet" href="./assets/index-88ba6971.css">
+    <link rel="stylesheet" href="./assets/index-805be536.css">
   </head>
   <body>
     <div id="app"></div>
