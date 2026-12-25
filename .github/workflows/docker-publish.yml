@@ -29,8 +29,8 @@ jobs:
           file: docker/Dockerfile
           push: true
           tags: |
-            ${{ secrets.DOCKER_USERNAME }}/global-radio:latest
-            ${{ secrets.DOCKER_USERNAME }}/global-radio:${{ github.ref_name }}
+            ${{ secrets.DOCKER_USERNAME }}/china-radio:latest
+            ${{ secrets.DOCKER_USERNAME }}/china-radio:${{ github.ref_name }}
           platforms: linux/amd64,linux/arm64
           cache-from: type=gha
           cache-to: type=gha,mode=max
