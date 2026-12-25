@@ -274,6 +274,25 @@ BRTV北京音乐广播,https://brtv-radiolive.rbc.cn/alive/fm974.m3u8
 BRTV京津冀之声,https://brtv-radiolive.rbc.cn/alive/fm1006.m3u8
 PlayFM 89.7,https://lzlive.vojs.cn/jAmO6Ng/92/live.m3u8
 Shenzhen Music Radio 深圳飞扬971,https://satellitepull.cnr.cn/live/wxszfy971/playlist.m3u8
+呼伦贝尔汉语广播,https://satellitepull.cnr.cn/live/wx32nmghlbehygb/playlist.m3u8,
+锡林郭勒汉语广播,https://satellitepull.cnr.cn/live/wx32nmgxlglhygb/playlist.m3u8,
+第一财经广播,https://a1live.livecdn.yicai.com/live/yicai_radio.m3u8,economy
+中国交通广播甘肃,https://rscdn.ajmide.com/r_2865/nglive_2865.m3u8,traffic
+中国交通广播河北,https://rscdn.ajmide.com/r_1968/nglive_1968.m3u8,traffic
+中国交通广播长三角,https://rscdn.ajmide.com/r_2919/nglive_2919.m3u8,traffic
+湖南金鹰955,https://rscdn.ajmide.com/r_1700/nglive_1700.m3u8,music
+江苏新闻广播,https://lzlive.vojs.cn/5Fo8mMX/92/live.m3u8,news
+山东生活广播,https://audiolive302.iqilu.com/sdradioShenghuo/sdradio04/playlist.m3u8,life
+之江记录,https://ali-m-l.cztv.com/channels/lantian/channel012/1080p.m3u8,culture
+BTV文艺伴音,https://wstvcpudali.v.myalicdn.com/wstvcpud/udrmbtv2_1/index.m3u8?adapt=0&BR=audio,culture
+BTV科教伴音,https://wstvcpudali.v.myalicdn.com/wstvcpud/udrmbtv3_1/index.m3u8?adapt=0&BR=audio,education
+BTV财经伴音,https://wstvcpudali.v.myalicdn.com/wstvcpud/udrmbtv5_1/index.m3u8?adapt=0&BR=audio,economy
+BTV生活伴音,https://wstvcpudali.v.myalicdn.com/wstvcpud/udrmbtv7_1/index.m3u8?adapt=0&BR=audio,life
+BTV新闻伴音,https://wstvcpudali.v.myalicdn.com/wstvcpud/udrmbtv9_1/index.m3u8?adapt=0&BR=audio,news
+CETV-1伴音,https://piccpndali.v.myalicdn.com/audio/cetv1_2.m3u8,education
+CETV-2伴音,https://piccpndali.v.myalicdn.com/audio/cetv2_2.m3u8,education
+CETV-3伴音,https://piccpndali.v.myalicdn.com/audio/cetv3_2.m3u8,education
+CETV-4伴音,https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8,education
 `
 
 /**
@@ -292,20 +311,22 @@ function parseLocalStations(): RadioStation[] {
     if (!url || seenUrls.has(url)) continue
     seenUrls.add(url)
 
-    // 尝试从名称推断标签（简单启发）
-    let tags = ''
-    if (name.includes('音乐') || name.includes('Music') || name.includes('FM')) tags += 'music,'
-    if (name.includes('新闻') || name.includes('News')) tags += 'news,'
-    if (name.includes('交通') || name.includes('Traffic')) tags += 'traffic,'
-    if (name.includes('文艺') || name.includes('文化')) tags += 'culture,'
-    if (name.includes('经济') || name.includes('财经')) tags += 'economy,'
-    if (name.includes('体育') || name.includes('Sport')) tags += 'sports,'
-    if (name.includes('故事') || name.includes('评书')) tags += 'story,'
-    if (name.includes('生活')) tags += 'life,'
-    if (name.includes('乡村') || name.includes('农村')) tags += 'countryside,'
-    if (name.includes('教育')) tags += 'education,'
-    if (name.includes('蒙古') || name.includes('藏语') || name.includes('朝鲜语')) tags += 'ethnic,'
-    tags = tags.replace(/,$/, '')
+    // 第三列可以直接写标签；没写就按台名关键词推断
+    let tags = parts[2] ? parts[2].trim() : ''
+    if (!tags) {
+      if (name.includes('音乐') || name.includes('Music') || name.includes('FM')) tags += 'music,'
+      if (name.includes('新闻') || name.includes('News')) tags += 'news,'
+      if (name.includes('交通') || name.includes('Traffic')) tags += 'traffic,'
+      if (name.includes('文艺') || name.includes('文化')) tags += 'culture,'
+      if (name.includes('经济') || name.includes('财经')) tags += 'economy,'
+      if (name.includes('体育') || name.includes('Sport')) tags += 'sports,'
+      if (name.includes('故事') || name.includes('评书')) tags += 'story,'
+      if (name.includes('生活')) tags += 'life,'
+      if (name.includes('乡村') || name.includes('农村')) tags += 'countryside,'
+      if (name.includes('教育')) tags += 'education,'
+      if (name.includes('蒙古') || name.includes('藏语') || name.includes('朝鲜语')) tags += 'ethnic,'
+      tags = tags.replace(/,$/, '')
+    }
 
     stations.push({
       stationuuid: `local_${url.replace(/[^a-zA-Z0-9]/g, '_')}`,
