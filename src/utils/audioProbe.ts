@@ -15,6 +15,34 @@ function isBlockedMixedContent(url: string): boolean {
   return window.location.protocol === 'https:' && url.toLowerCase().startsWith('http://')
 }
 
+function isHlsUrl(url: string): boolean {
+  return /\.m3u8(\?|#|$)/i.test(url)
+}
+
+/**
+ * HLS 播放列表探测：能取到 master 列表并解析出 #EXTM3U 就算可用。
+ * 这里绝不能拿 <audio> 去试——浏览器内核根本不认 m3u8，必然回一个 error，
+ * 会把能播的台整批误判成死的。
+ */
+export async function probeHlsUrl(url: string, timeout = PROBE_TIMEOUT): Promise<boolean> {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), timeout)
+  try {
+    const res = await fetch(url, {
+      signal: ctrl.signal,
+      cache: 'no-store',
+      headers: { Accept: 'application/vnd.apple.mpegurl, application/x-mpegURL, */*' }
+    })
+    if (!res.ok) return false
+    const text = await res.text()
+    return /#EXTM3U/i.test(text)
+  } catch {
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /**
  * 用隐藏的 audio 元素探测一个地址能否真的出声。
  * 用媒体元素而不是 fetch，是因为 <audio> 不强制 CORS，能绕开绝大多数电台流
@@ -28,6 +56,11 @@ export function probeAudioUrl(url: string, timeout = PROBE_TIMEOUT): Promise<boo
     }
     if (isBlockedMixedContent(url)) {
       resolve(false)
+      return
+    }
+    // m3u8 走 fetch 判定，不能交给 <audio>
+    if (isHlsUrl(url)) {
+      void probeHlsUrl(url, timeout).then(resolve)
       return
     }
 

@@ -7,6 +7,7 @@ import { useToastStore } from './toast'
 import { useSettingsStore } from './settings'
 import { radioAPI } from '@/services/radioApi'
 import { useRadioStore } from './radio'
+import { attachHls, detachHls, isHlsUrl, canUseHls } from '@/utils/hlsEngine'
 
 export const usePlayerStore = defineStore('player', () => {
   const favoritesStore = useFavoritesStore()
@@ -50,6 +51,35 @@ export const usePlayerStore = defineStore('player', () => {
     const mins = Math.floor(seconds / 60)
     const secs = Math.floor(seconds % 60)
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+  }
+
+  // 切到下一个备用地址；一个都不剩时只做临时标记，不把台从列表里删掉。
+  // m3u8 走 hls.js，直连流（mp3/aac）直接给 audio.src。
+  const switchToNextSourceOrFail = (station: RadioStation): void => {
+    const el = audio.value
+    if (!el) return
+    const urls = station.allUrls || [station.url]
+    while (currentUrlIndex.value < urls.length - 1) {
+      currentUrlIndex.value++
+      const nextUrl = urls[currentUrlIndex.value]
+      if (!nextUrl) continue
+      detachHls()
+      if (isHlsUrl(nextUrl) && attachHls(el, nextUrl, {
+        onReady: () => { el.play().catch(() => {}) },
+        onFatal: detail => {
+          console.warn('HLS 致命错误:', detail)
+          switchToNextSourceOrFail(station)
+        }
+      })) return
+      el.src = nextUrl
+      el.load()
+      el.play().catch(() => {})
+      return
+    }
+    console.warn('所有备用源均失败，标记为临时不可用:', station.name)
+    radioStore.markInvalid(station)
+    toastStore.showError('这个台当前连不上，已标记，稍后可重试')
+    stopStation()
   }
 
   const initAudio = () => {
@@ -127,22 +157,7 @@ export const usePlayerStore = defineStore('player', () => {
               mediaError.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED ||
               mediaError.code === MediaError.MEDIA_ERR_DECODE) {
             console.warn(`播放失败 (${mediaError.code})，尝试备用源`)
-            const urls = station.allUrls || [station.url]
-            if (currentUrlIndex.value < urls.length - 1) {
-              currentUrlIndex.value++
-              const nextUrl = urls[currentUrlIndex.value]
-              if (nextUrl) {
-                audio.value!.src = nextUrl
-                audio.value!.load()
-                audio.value!.play().catch(() => {})
-                return
-              }
-            }
-            // 所有备用源都没连上：只做临时标记，不把台从列表里删掉
-            console.warn('所有备用源均失败，标记为临时不可用:', station.name)
-            radioStore.markInvalid(station)
-            toastStore.showError('这个台当前连不上，已标记，稍后可重试')
-            stopStation()
+            switchToNextSourceOrFail(station)
           } else {
             // 其他错误仅记录
             let msg = '播放失败'
@@ -204,13 +219,31 @@ export const usePlayerStore = defineStore('player', () => {
         throw new Error('播放器未初始化')
       }
       const audioEl = audio.value
-      audioEl.src = firstUrl
       audioEl.volume = volume.value
       audioEl.muted = isMuted.value
+      detachHls()
 
-      audioEl.load()
-      playPromise = audioEl.play()
-      await playPromise
+      // m3u8（HLS）必须交给 hls.js，浏览器内核自己放不了；直连流仍走 audio.src
+      if (isHlsUrl(firstUrl) && attachHls(audioEl, firstUrl, {
+        onReady: () => {
+          audioEl.play().catch(err => {
+            if (err && err.name === 'NotAllowedError') {
+              toastStore.showError('浏览器拦截了自动播放，请再点一次')
+            }
+          })
+        },
+        onFatal: detail => {
+          console.warn('HLS 致命错误，尝试下一个源:', detail)
+          switchToNextSourceOrFail(station)
+        }
+      })) {
+        // 已由 hls.js 接管，起播在 MANIFEST_PARSED 回调里
+      } else {
+        audioEl.src = firstUrl
+        audioEl.load()
+        playPromise = audioEl.play()
+        await playPromise
+      }
 
       radioAPI.recordClick(station.stationuuid).catch(() => {})
 
@@ -275,6 +308,7 @@ export const usePlayerStore = defineStore('player', () => {
   }
 
   const stopStation = () => {
+    detachHls()
     if (audio.value) {
       audio.value.pause()
       audio.value.currentTime = 0

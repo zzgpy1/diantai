@@ -3,10 +3,16 @@ import type { RadioStation } from '@/types/radio'
 
 // 原始数据（您提供的列表，每行格式：名称,URL）
 const rawData = `
-中国之声,https://ngcdn001.cnr.cn/live/zgzs/index.m3u8
-经济之声,https://ngcdn002.cnr.cn/live/jjzs/index.m3u8
-音乐之声,https://ngcdn001.cnr.cn/live/yyzs/index.m3u8
-中国交通广播,https://ngcdn002.cnr.cn/live/gsgljtgb/index.m3u8
+中国之声,https://satellitepull.cnr.cn/live/wxzgzs/playlist.m3u8
+经济之声,https://satellitepull.cnr.cn/live/wxjjzs/playlist.m3u8
+音乐之声,https://satellitepull.cnr.cn/live/wxyyzs/playlist.m3u8
+经典音乐广播,https://satellitepull.cnr.cn/live/wxdszs/playlist.m3u8
+中国交通广播,https://satellitepull.cnr.cn/live/wxzgjtgb/playlist.m3u8
+文艺之声,https://satellitepull.cnr.cn/live/wxwyzs/playlist.m3u8
+老年之声,https://satellitepull.cnr.cn/live/wxlnzs/playlist.m3u8
+中国乡村之声,https://satellitepull.cnr.cn/live/wxxczs/playlist.m3u8
+台海之声,https://satellitepull.cnr.cn/live/wxzhzs/playlist.m3u8
+神州之声,https://satellitepull.cnr.cn/live/wxszzs/playlist.m3u8
 环球资讯广播,https://sk.cri.cn/905.m3u8
 华语环球广播,https://sk.cri.cn/hyhq.m3u8
 CCTV-1综合伴音,https://piccpndali.v.myalicdn.com/audio/cctv1_2.m3u8
@@ -59,22 +65,15 @@ CCTV奥林匹克伴音,https://piccpndali.v.myalicdn.com/audio/cctv16_2.m3u8
 云南卫视伴音,https://piccpndali.v.myalicdn.com/audio/yunnan_2.m3u8
 安徽交通广播,https://satellitepull.cnr.cn/live/wxahjtgb/playlist.m3u8
 巴赫电台,https://rscdn.ajmide.com/r_3146/nglive_3146.m3u8
-鲅鱼圈综合广播,https://live.ximalaya.com/radio-first-page-app/live/2733/64.m3u8?transcode=ts
 白银新闻综合广播,https://play.kankanlive.com/live/1720516773210367.m3u8
 百色音乐广播 FM87.6,https://vod.bsyjrb.cn/live/82c95bdd98f2.m3u8
 百色综合广播 FM105.2,https://vod.bsyjrb.cn/live/9cb859019bb6.m3u8
-北安综合广播,https://live.ximalaya.com/radio-first-page-app/live/2767/64.m3u8?transcode=ts
 北部湾之声,https://stream.bbrtv.com:10443/hls/_6ax4Y1MR/_6ax4Y1MR_live.m3u8
 北京顺义区广播FM92.9,https://livesy.chinamcache.com/live/gb01.m3u8
-北京延庆之声,https://videoplaynew.yanqingrmzx.com/yq/gb.m3u8
 贝多芬电台,https://rscdn.ajmide.com/r_3145/nglive_3145.m3u8
-兵团之声,https://live.ximalaya.com/radio-first-page-app/live/1838/64.m3u8?transcode=ts
 昌黎广播 FM97.8,https://jwcdnqx.hebyun.com.cn/live/clxrmtzxzhgb/1500k/tzwj_video.m3u8
-滁州旅游交通广播,https://live.ximalaya.com/radio-first-page-app/live/174/64.m3u8?transcode=ts
-滁州综合广播,https://live.ximalaya.com/radio-first-page-app/live/154/64.m3u8?transcode=ts
 大连老友之声广播,https://livepull.dlrm.cn/dlrm/0f7ecdf4-629d-458a-ab20-bfdb6618cec3.m3u8?txSecret=f211e4ab812934736a9f6f9f5bc16db120c49ee0a75220fed3db295ea1ca8fa5&txTime=8FAFDD5C
 大连体育广播,https://livepull.dlrm.cn/dlrm/86f877fd-e5d0-4823-b11f-c5d2e5575360.m3u8?txSecret=62ed476b071c96afead53417b6fd0f113fac9a2c3988b8ad191b553595a56fb4&txTime=8FB42079
-大连长海之声FM91.7,https://live.ximalaya.com/radio-first-page-app/live/2882/64.m3u8?transcode=ts
 大竹综合广播,https://lmt.dazhutv.cn/live3/live3.m3u8
 定西交通广播,https://play.kankanlive.com/live/1745231947900292.m3u8
 定西综合广播,https://play.kankanlive.com/live/1745232015441290.m3u8
@@ -96,7 +95,6 @@ CCTV奥林匹克伴音,https://piccpndali.v.myalicdn.com/audio/cctv16_2.m3u8
 甘肃新闻综合广播,https://rscdn.ajmide.com/r_1249/nglive_1249.m3u8
 甘孜康巴藏语综合广播,https://m3u8channel.ganzitv.com/nmip-media/audiolive/audio100645/playlist.m3u8
 高平综合广播 FM88.5,https://live.gprmt.cn/aac_FM885/playlist.m3u8
-灌南综合广播,https://live.ximalaya.com/radio-first-page-app/live/2722/64.m3u8?transcode=ts
 广安交通旅游广播,https://live1.gatv.com.cn:90/live/LYJT.m3u8
 广安综合广播,https://live1.gatv.com.cn:90/live/xwgb.m3u8
 广德综合广播 FM89.3,https://live.gdtv.ah.cn/live/FM893.m3u8
@@ -107,13 +105,11 @@ CCTV奥林匹克伴音,https://piccpndali.v.myalicdn.com/audio/cctv16_2.m3u8
 广西综合广播,https://stream.bbrtv.com:10443/hls/sIoyCf1Gg/sIoyCf1Gg_live.m3u8
 广州青少年广播,https://rscdn.ajmide.com/r_1090/nglive_1090.m3u8
 贵港综合广播 金曲1019,https://play-a2.quklive.com/live/1763082752100268.m3u8
-海城新闻综合广播（喜马拉雅线路）,https://live.xmcdn.com/live/357/64.m3u8
 海口旅游交通广播,https://live2.hkbtv.cn/live/fm954.m3u8
 海口生活广播 FM104.4,https://live2.hkbtv.cn/live/fm1044.m3u8
 海口音乐广播 WHIZRADIO,https://live2.hkbtv.cn/live/fm916.m3u8
 海口综合广播 FM101.8,https://live2.hkbtv.cn/live/fm1018.m3u8
 海浪电台,https://rscdn.ajmide.com/r_3137/nglive_3137.m3u8
-杭州音乐时尚广播,https://live.xmcdn.com/live/1845/64.m3u8
 好学电台,https://rscdn.ajmide.com/r_3844/nglive_3844.m3u8
 合肥文旅广播,https://rscdn.ajmide.com/r_175/nglive_175.m3u8
 河北交通广播,https://radio.pull.hebtv.com/live/hebjt.m3u8
@@ -134,8 +130,6 @@ CCTV奥林匹克伴音,https://piccpndali.v.myalicdn.com/audio/cctv16_2.m3u8
 河南信息广播,https://stream.hndt.com/live/leling/playlist.m3u8
 河南音乐广播,https://stream.hndt.com/live/yinyue/playlist.m3u8
 河南影视广播,https://stream.hndt.com/live/yingshi/playlist.m3u8
-衡阳县综合广播 FM105.6汽车音乐电台,https://live.ximalaya.com/radio-first-page-app/live/1182/64.m3u8?transcode=ts
-怀旧音乐广播,https://live.ximalaya.com/radio-first-page-app/live/2629/64.m3u8
 怀柔综合广播,https://pili-live-hls-bjhr-tv.huairtv.com/bjhr-tv/FM101.m3u8?sign=7f858402fef017cb7676deacd1835b4f&t=69bb65a3
 淮北综合广播,https://rscdn.ajmide.com/r_2445/nglive_2445.m3u8
 会宁综合广播,https://play.kankanlive.com/live/1721805639071291.m3u8
@@ -152,8 +146,6 @@ CCTV奥林匹克伴音,https://piccpndali.v.myalicdn.com/audio/cctv16_2.m3u8
 嘉善新闻综合广播,https://p2hs.vzan.com/slowlive/389856315099073802/live.m3u8
 嘉峪关交通广播,https://play.kankanlive.com/live/1677655747873919.m3u8
 嘉峪关综合广播,https://play.kankanlive.com/live/1754366461934397.m3u8
-江津融媒体中心综合广播,https://live.ximalaya.com/radio-first-page-app/live/2519/64.m3u8
-江门新会电台,https://live.ximalaya.com/radio-first-page-app/live/2916/64.m3u8?transcode=ts
 金华对农广播,https://rscdn.ajmide.com/r_1348/nglive_1348.m3u8
 金华交通音乐广播,https://rscdn.ajmide.com/r_1345/nglive_1345.m3u8
 金华综合广播,https://rscdn.ajmide.com/r_1346/nglive_1346.m3u8
@@ -164,7 +156,6 @@ CCTV奥林匹克伴音,https://piccpndali.v.myalicdn.com/audio/cctv16_2.m3u8
 晋江综合广播,https://live.ijjnews.com/jjrd/sd/live.m3u8
 泾县新闻综合广播,https://apisave.jxnn.cn/hls/jxfm/playlist.m3u8
 酒泉综合广播 FM101.5,https://play.kankanlive.com/live/1743389402991299.m3u8
-喀什综合广播,https://live.ximalaya.com/radio-first-page-app/live/2773/64.m3u8?transcode=ts
 克拉玛依汉语综合广播 FM92.6 AM1179,https://live-news.kelamayi.com.cn/hls/k926/index.m3u8
 克拉玛依维吾尔语综合广播 FM90.7 AM882,https://live-news.kelamayi.com.cn/hls/k907/index.m3u8
 克拉玛依音乐广播 FM97.1,https://live-news.kelamayi.com.cn/hls/k971/index.m3u8
@@ -173,7 +164,6 @@ CCTV奥林匹克伴音,https://piccpndali.v.myalicdn.com/audio/cctv16_2.m3u8
 兰州综合广播,https://liveplus.lzr.com.cn/aac_zhgb/HD/live.m3u8
 乐游广播,https://rscdn.ajmide.com/r_3834/nglive_3834.m3u8
 雷声电台,https://rscdn.ajmide.com/r_3163/nglive_3163.m3u8
-历城广播电视台,https://live.ximalaya.com/radio-first-page-app/live/2903/64.m3u8?transcode=ts
 丽水交通音乐广播,https://rscdn.ajmide.com/r_2869/nglive_2869.m3u8
 丽水综合广播,https://rscdn.ajmide.com/r_2868/nglive_2868.m3u8
 连云港交通广播,https://livenew.lyg1.com/JTGB927/playlist.m3u8
@@ -188,9 +178,6 @@ CCTV奥林匹克伴音,https://piccpndali.v.myalicdn.com/audio/cctv16_2.m3u8
 辽宁音乐广播,https://rscdn.ajmide.com/r_1637/nglive_1637.m3u8
 辽宁之声,https://rscdn.ajmide.com/r_1118/nglive_1118.m3u8
 辽宁资讯广播,https://rscdn.ajmide.com/r_1756/nglive_1756.m3u8
-临汾交通文艺广播,https://live.ximalaya.com/radio-first-page-app/live/2515/64.m3u8?transcode=ts
-临汾音乐广播,https://live.ximalaya.com/radio-first-page-app/live/2516/64.m3u8?transcode=ts
-临汾综合广播,https://live.ximalaya.com/radio-first-page-app/live/2514/64.m3u8?transcode=ts
 临夏综合广播,https://play.kankanlive.com/live/1719371517772901.m3u8
 龙山综合广播龙凤之声,https://liveplay-srs.voc.com.cn/hls/broadcast/146_80a15b.m3u8
 陇南综合广播,https://play.kankanlive.com/live/1709171646630903.m3u8
@@ -202,7 +189,6 @@ CCTV奥林匹克伴音,https://piccpndali.v.myalicdn.com/audio/cctv16_2.m3u8
 马鞍山综合广播,https://rscdn.ajmide.com/r_138/nglive_138.m3u8
 美食电台,https://rscdn.ajmide.com/r_3107/nglive_3107.m3u8
 闵行综合广播,https://rscdn.ajmide.com/r_1614/nglive_1614.m3u8
-莫旗融媒FM103.5莫力达瓦综合广播,https://live.ximalaya.com/radio-first-page-app/live/2899/64.m3u8?transcode=ts
 莫扎特电台,https://rscdn.ajmide.com/r_3147/nglive_3147.m3u8
 那曲综合广播,https://pili-live-hls-zdzz-tv.zzxwcm.cn/zdzz-tv/nqzhgb.m3u8
 南昌综合广播,https://rscdn.ajmide.com/r_1277/nglive_1277.m3u8
@@ -230,7 +216,6 @@ CCTV奥林匹克伴音,https://piccpndali.v.myalicdn.com/audio/cctv16_2.m3u8
 上虞广播-1,https://l.cztvcloud.com/channels/lantian/SXshangyu1/720p.m3u8
 上虞广播-2,https://l.cztvcloud.com/channels/lantian/SXshangyu2/720p.m3u8
 上虞广播-3,https://l.cztvcloud.com/channels/lantian/SXshangyuaud/128k.m3u8
-深圳宝安湾区之声,https://live.ximalaya.com/radio-first-page-app/live/2912/64.m3u8?transcode=ts
 沈阳新闻综合广播,https://rscdn.ajmide.com/r_1288/nglive_1288.m3u8
 嵊州综合广播 FM100.3,https://l.cztvcloud.com/channels/lantian/SXshengzhouaud/128k.m3u8
 石狮综合广播,https://live-new.chinashishi.net/SSradio/sd/live.m3u8
@@ -240,13 +225,9 @@ CCTV奥林匹克伴音,https://piccpndali.v.myalicdn.com/audio/cctv16_2.m3u8
 武威新闻综合广播 FM89.9,https://play.kankanlive.com/live/1664439917433940.m3u8
 咸阳音乐广播,https://hplayer1.juyun.tv/camera/63973146.m3u8
 萧山综合广播,https://l.cztvcloud.com/channels/lantian/SXxiaoshanaud1/128k.m3u8
-新疆交通广播,https://live.ximalaya.com/radio-first-page-app/live/987/64.m3u8?transcode=ts
-新疆文化旅游广播,https://live.ximalaya.com/radio-first-page-app/live/988/64.m3u8?transcode=ts
-新疆音乐广播,https://live.ximalaya.com/radio-first-page-app/live/1364/64.m3u8?transcode=ts
 邢台交通音乐广播,https://jwcdnqx.hebyun.com.cn/live/xtjtyygb/1500k/tzwj_video.m3u8
 邢台经济生活广播,https://jwcdnqx.hebyun.com.cn/live/wkx/1500k/tzwj_video.m3u8
 邢台综合广播,https://jwcdnqx.hebyun.com.cn/live/xinxingtaiRD/1500k/tzwj_video.m3u8
-兴和综合广播,https://live.ximalaya.com/radio-first-page-app/live/2907/64.m3u8?transcode=ts
 悬疑电台,https://rscdn.ajmide.com/r_3143/nglive_3143.m3u8
 雪声电台,https://rscdn.ajmide.com/r_3162/nglive_3162.m3u8
 雅安交通旅游广播,https://play.yunxya.com/audiolive/whsh.m3u8
@@ -256,11 +237,6 @@ CCTV奥林匹克伴音,https://piccpndali.v.myalicdn.com/audio/cctv16_2.m3u8
 延边交通文艺广播,https://srs.iyb983.cn/audio/FM1059/index.m3u8
 延边旅游广播,https://srs.iyb983.cn/audio/FM1046/index.m3u8
 阳光悦读智听电台,https://rscdn.ajmide.com/r_3853/nglive_3853.m3u8
-伊春第二套广播,https://liveplaysr.dbw.cn/lsdream/nktcdk0/2000/live.m3u8
-伊春第一套广播,https://liveplaysr.dbw.cn/lsdream/lYKK5cb/2000/live.m3u8
-宜昌交通广播,https://liveplay.ycrmt.cn/fm/jtt.m3u8
-宜昌新闻综合广播,https://liveplay.ycrmt.cn/fm/xwt.m3u8
-宜昌音乐生活广播,https://liveplay.ycrmt.cn/fm/qct.m3u8
 宜春交通音乐广播 FM87.9,https://liveds-yc.newsyc.com/fmb/sd/live.m3u8
 宜春新闻综合广播 FM101.1,https://liveds-yc.newsyc.com/fmmf/sd/live.m3u8
 银川都市经济广播,https://rscdn.ajmide.com/r_1284/nglive_1284.m3u8
@@ -286,20 +262,16 @@ CCTV奥林匹克伴音,https://piccpndali.v.myalicdn.com/audio/cctv16_2.m3u8
 张家口综合广播,https://rscdn.ajmide.com/r_2921/nglive_2921.m3u8
 张家口综艺广播,https://rscdn.ajmide.com/r_1816/nglive_1816.m3u8
 长三角公共卫生网络电台,https://rscdn.ajmide.com/r_3142/nglive_3142.m3u8
-肇庆高要综合广播,https://live.ximalaya.com/radio-first-page-app/live/2870/64.m3u8?transcode=ts
-肇庆综合广播,https://live.ximalaya.com/radio-first-page-app/live/2892/64.m3u8?transcode=ts
 镇江文艺广播,https://zjtv-wshls.homecdn.com/live/64524.m3u8
 镇江综合广播,https://zjtv-wshls.homecdn.com/live/64522.m3u8
 庄浪综合广播,https://play.kankanlive.com/live/1687654064712990.m3u8
 资阳综合广播,https://zbzy.zyrb.com.cn/sclivedt/zydt.m3u8
-AsiaFM亚洲音乐台(新),https://live.xmcdn.com/live/764/64.m3u8
 BRTV北京城市广播,https://brtv-radiolive.rbc.cn/alive/fm1073.m3u8
 BRTV北京交通广播,https://brtv-radiolive.rbc.cn/alive/fm1039.m3u8
 BRTV北京文艺广播,https://brtv-radiolive.rbc.cn/alive/fm876.m3u8
 BRTV北京新闻广播,https://brtv-radiolive.rbc.cn/alive/fm945.m3u8
 BRTV北京音乐广播,https://brtv-radiolive.rbc.cn/alive/fm974.m3u8
 BRTV京津冀之声,https://brtv-radiolive.rbc.cn/alive/fm1006.m3u8
-FM103.3 AM882 大连新闻综合广播,https://live.xmcdn.com/live/2732/64.m3u8
 PlayFM 89.7,https://lzlive.vojs.cn/jAmO6Ng/92/live.m3u8
 Shenzhen Music Radio 深圳飞扬971,https://satellitepull.cnr.cn/live/wxszfy971/playlist.m3u8
 `
