@@ -4,7 +4,7 @@ import { radioAPI } from '@/services/radioApi'
 import type { RadioStation, Country, Language, Tag } from '@/types/radio'
 import { useToastStore } from './toast'
 import { localStations } from '@/config/localStations'
-import { probeStationUrls, probeQueue, probeConfig, type ProbeStatus } from '@/utils/audioProbe'
+import { probeStationUrls, probeInBatches, probeConfig, type ProbeStatus } from '@/utils/audioProbe'
 
 // 省份 → 地级市列表（与之前相同，完整保留）
 const PROVINCE_CITIES: Record<string, string[]> = {
@@ -144,21 +144,31 @@ export const useRadioStore = defineStore('radio', () => {
       .slice(0, probeConfig.limit)
     if (targets.length === 0) return
     probing.value = true
-    await probeQueue(targets, async station => {
-      const raw = station.allUrls && station.allUrls.length
-        ? station.allUrls
-        : [station.url_resolved || station.url]
-      const good = await probeStationUrls(raw.filter(Boolean))
-      if (good) {
-        // 记下实测能通的地址，播放时直接用它，省掉一次必然失败的尝试
-        station.url_resolved = good
-        station.url = good
-        probeMap.value[station.stationuuid] = 'ok'
-      } else {
-        probeMap.value[station.stationuuid] = 'dead'
-      }
-    })
-    probing.value = false
+    try {
+      await probeInBatches(
+        targets,
+        async station => {
+          const raw = station.allUrls && station.allUrls.length
+            ? station.allUrls
+            : [station.url_resolved || station.url]
+          return probeStationUrls(raw.filter(Boolean))
+        },
+        (station, good, trusted) => {
+          // 这一批全判死 → 当成网络抖动误判，不写状态，下一轮再摸
+          if (!trusted) return
+          if (good) {
+            // 记下实测能通的地址，播放时直接用它，省掉一次必然失败的尝试
+            station.url_resolved = good
+            station.url = good
+            probeMap.value[station.stationuuid] = 'ok'
+          } else {
+            probeMap.value[station.stationuuid] = 'dead'
+          }
+        }
+      )
+    } finally {
+      probing.value = false
+    }
   }
 
   const getProbeStatus = (uuid: string): ProbeStatus | undefined => probeMap.value[uuid]
