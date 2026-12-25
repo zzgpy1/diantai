@@ -39,12 +39,61 @@ npm run build:android   # 需要本地有 Android SDK 与 JDK
 
 ### Docker 部署
 
+> ⚠️ 旧的镜像库 `zzgpy/global-radio` 已删除，请改用新库 **`zzgpy/diantai`**。之前拉过旧镜像的，换成下面的新名字即可。
+
+网页版镜像同时发布了 `linux/amd64` 与 `linux/arm64`，x86 服务器、群晖/威联通/飞牛这类 ARM 或 x86 NAS 都能直接跑。
+
+**方式一：docker run**
+
 ```bash
-npm run docker:build
-docker run -d -p 8080:80 --name china-radio china-radio:latest
+docker pull zzgpy/diantai:latest
+docker run -d \
+  --name diantai \
+  --restart unless-stopped \
+  -p 8080:80 \
+  zzgpy/diantai:latest
 ```
 
-启动后访问 `http://<主机IP>:8080`，界面与网页版完全一致。
+启动后浏览器打开 `http://<主机IP>:8080`，界面与 GitHub Pages 网页版一致。
+
+**方式二：docker compose（推荐）**
+
+在任意目录新建 `docker-compose.yml`：
+
+```yaml
+services:
+  diantai:
+    image: zzgpy/diantai:latest
+    container_name: diantai
+    restart: unless-stopped
+    ports:
+      - "8080:80"          # 左边改成你想用的端口，比如 80:80
+    environment:
+      - TZ=Asia/Shanghai
+```
+
+然后：
+
+```bash
+docker compose up -d        # 启动
+docker compose logs -f      # 看日志
+docker compose pull && docker compose up -d   # 升级到最新
+docker compose down         # 停止并移除容器
+```
+
+**方式三：本地自己构建镜像**
+
+```bash
+npm run docker:build
+docker run -d -p 8080:80 --name diantai china-radio:latest
+```
+
+**几点注意**
+
+- 端口只映射容器内的 `80`，把冒号左边的 `8080` 改成你想要的外部端口
+- 这是纯静态前端，不写数据库、不存东西，容器删掉重建不影响任何数据（收藏和播放记录存在浏览器本地）
+- 拉取慢的话可以给 Docker 配国内镜像加速，或用 `docker pull` 走代理
+- 想用 HTTPS / 反代，直接把 Nginx Proxy Manager、Caddy 挂到它的 `8080` 端口上即可，容器本身只提供 HTTP
 
 ## 电台清单怎么来的
 
@@ -67,4 +116,4 @@ Vue 3 + TypeScript + Pinia + Tailwind CSS，播放层用 hls.js 处理 HLS、原
 
 ## 发版
 
-打 tag（如 `v2.0.18`）后自动触发：构建网页版并发布到 GitHub Pages，同时打包 Windows 安装包与安卓 APK 上传到 Releases。
+打 tag（如 `v2.0.20`）后自动触发：构建网页版并发布到 GitHub Pages，打包 Windows 安装包与安卓 APK 上传到 Releases，同时构建 `linux/amd64` + `linux/arm64` 双架构镜像推送到 Docker Hub 的 `zzgpy/diantai`。

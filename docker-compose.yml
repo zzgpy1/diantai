@@ -1,0 +1,10 @@
+services:
+  diantai:
+    image: zzgpy/diantai:latest
+    container_name: diantai
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    environment:
+      - TZ=Asia/Shanghai
+    # 纯静态前端，不落任何数据；收藏与播放记录存在浏览器本地
