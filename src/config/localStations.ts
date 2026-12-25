@@ -201,6 +201,8 @@ CCTV奥林匹克伴音,https://piccpndali.v.myalicdn.com/audio/cctv16_2.m3u8
 那曲综合广播,https://pili-live-hls-zdzz-tv.zzxwcm.cn/zdzz-tv/nqzhgb.m3u8
 南昌综合广播,https://rscdn.ajmide.com/r_1277/nglive_1277.m3u8
 南宁故事广播,https://hls.nntv.cn/nnradio/895_24.m3u8
+南宁新闻综合广播 FM99.0,https://hls.nntv.cn/nnradio/990_24.m3u8,news
+南宁交通广播 FM107.4,https://hls.nntv.cn/nnradio/1074_24.m3u8,traffic
 内江交通广播,https://www.scnj.tv/hls_njtv/live/jtgb.m3u8
 内江综合广播,https://www.scnj.tv/hls_njtv/live/zhgb.m3u8
 鸟鸣电台,https://rscdn.ajmide.com/r_3165/nglive_3165.m3u8
@@ -356,6 +358,9 @@ Shenzhen Music Radio 深圳飞扬971,https://satellitepull.cnr.cn/live/wxszfy971
 青田广播,https://l.cztvcloud.com/channels/lantian/SXqingtianaud/128k.m3u8
 福建卫视伴音,https://satellitepull.cnr.cn/live/wx32fjws/playlist.m3u8
 福建新闻广播,https://satellitepull.cnr.cn/live/wx32fjxwgb/playlist.m3u8,news
+福州新闻广播 FM94.4,http://live.zohi.tv/audio/s10001-FM944/index.m3u8,news
+福州交通广播 FM87.6,http://live.zohi.tv/audio/s10001-FM876/index.m3u8,traffic
+福州左海之声 FM90.1,http://live.zohi.tv/audio/s10001-FM901/index.m3u8
 山东交通广播,https://satellitepull.cnr.cn/live/wxsdjtgb/playlist.m3u8,traffic
 山东经济广播,https://satellitepull.cnr.cn/live/wxsdjjgb/playlist.m3u8,economy
 山东音乐广播,https://satellitepull.cnr.cn/live/wxsdyygb/playlist.m3u8,music
@@ -386,6 +391,19 @@ Shenzhen Music Radio 深圳飞扬971,https://satellitepull.cnr.cn/live/wxszfy971
 新疆交通广播,https://satellitepull.cnr.cn/live/wxxjjtgb/playlist.m3u8,traffic
 湖南金鹰955,https://rscdn.ajmide.com/r_1700/nglive_1700.m3u8,music
 江苏新闻广播,https://lzlive.vojs.cn/5Fo8mMX/92/live.m3u8,news
+江苏金陵之声,https://lzlive.vojs.cn/Hd2hIgM/92/live.m3u8
+江苏财经广播 FM90.9,https://lzlive.vojs.cn/caijing/92/live.m3u8,economy
+江苏健康广播,https://lzlive.vojs.cn/EWpb5Ov/92/live.m3u8,life
+南京新闻广播 FM106.9,http://hls.njgb.com/live_hls/1/playlist.m3u8,news
+南京经济广播 FM98.1,http://hls.njgb.com/live_hls/6/playlist.m3u8,economy
+南京交通广播 FM102.4,http://hls.njgb.com/live_hls/2/playlist.m3u8,traffic
+南京音乐广播 FM105.8,http://hls.njgb.com/live_hls/4/playlist.m3u8,music
+南京体育广播 FM104.3,http://hls.njgb.com/live_hls/3/playlist.m3u8
+南京活力广播 FM101.7,http://hls.njgb.com/live_hls/7/playlist.m3u8,music
+徐州新闻广播 FM93,http://stream3.huaihai.tv/aac_gbfm93/playlist.m3u8,news
+徐州交通广播 FM103.3,http://stream3.huaihai.tv/aac_gbfm103/playlist.m3u8,traffic
+徐州经济生活广播 FM91.6,http://stream3.huaihai.tv/aac_gbFM916/playlist.m3u8,economy
+徐州电台 FM105,http://stream3.huaihai.tv/aac_gbfm105/playlist.m3u8
 山东生活广播,https://audiolive302.iqilu.com/sdradioShenghuo/sdradio04/playlist.m3u8,life
 之江记录,https://ali-m-l.cztv.com/channels/lantian/channel012/1080p.m3u8,culture
 BTV文艺伴音,https://wstvcpudali.v.myalicdn.com/wstvcpud/udrmbtv2_1/index.m3u8?adapt=0&BR=audio,culture
