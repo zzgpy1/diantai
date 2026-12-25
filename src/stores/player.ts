@@ -138,10 +138,10 @@ export const usePlayerStore = defineStore('player', () => {
                 return
               }
             }
-            // 所有备用源均失败，标记失效
-            console.warn('所有备用源均失败，标记失效:', station.name)
+            // 所有备用源都没连上：只做临时标记，不把台从列表里删掉
+            console.warn('所有备用源均失败，标记为临时不可用:', station.name)
             radioStore.markInvalid(station)
-            toastStore.showError('该电台所有源均失效，已移除')
+            toastStore.showError('这个台当前连不上，已标记，稍后可重试')
             stopStation()
           } else {
             // 其他错误仅记录
