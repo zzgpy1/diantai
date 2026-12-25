@@ -4,6 +4,7 @@ import { radioAPI } from '@/services/radioApi'
 import type { RadioStation, Country, Language, Tag } from '@/types/radio'
 import { useToastStore } from './toast'
 import { localStations } from '@/config/localStations'
+import { probeStationUrls, probeQueue, probeConfig, type ProbeStatus } from '@/utils/audioProbe'
 
 // 省份 → 地级市列表（与之前相同，完整保留）
 const PROVINCE_CITIES: Record<string, string[]> = {
@@ -132,6 +133,44 @@ export const useRadioStore = defineStore('radio', () => {
     return merged.filter(s => !invalidUUIDs.has(s.stationuuid))
   }
 
+  // ---------- 可用性预检 ----------
+  // 列表出来后在后台把每条流摸一遍，死的标灰禁点，活的顺手把地址换成实测通的那个
+  const probeMap = ref<Record<string, ProbeStatus>>({})
+  const probing = ref(false)
+
+  const probeList = async (list: RadioStation[]) => {
+    const targets = list
+      .filter(s => s && s.stationuuid && !(s.stationuuid in probeMap.value))
+      .slice(0, probeConfig.limit)
+    if (targets.length === 0) return
+    probing.value = true
+    await probeQueue(targets, async station => {
+      const raw = station.allUrls && station.allUrls.length
+        ? station.allUrls
+        : [station.url_resolved || station.url]
+      const good = await probeStationUrls(raw.filter(Boolean))
+      if (good) {
+        // 记下实测能通的地址，播放时直接用它，省掉一次必然失败的尝试
+        station.url_resolved = good
+        station.url = good
+        probeMap.value[station.stationuuid] = 'ok'
+      } else {
+        probeMap.value[station.stationuuid] = 'dead'
+      }
+    })
+    probing.value = false
+  }
+
+  const getProbeStatus = (uuid: string): ProbeStatus | undefined => probeMap.value[uuid]
+
+  /** 用户手动刷新时，清掉这批台的探测结果重新摸一遍 */
+  const reProbe = (list: RadioStation[]) => {
+    list.forEach(s => {
+      if (s && s.stationuuid) delete probeMap.value[s.stationuuid]
+    })
+    void probeList(list)
+  }
+
   // 本地源按标签过滤（含失效过滤）
   const filterLocalByTag = (tag: string): RadioStation[] => {
     const invalidUUIDs = getInvalidUUIDs()
@@ -220,6 +259,7 @@ export const useRadioStore = defineStore('radio', () => {
       toastStore.showError('搜索失败，请稍后重试')
     } finally {
       isLoading.value = false
+      void probeList(stations.value)
     }
     return stations.value
   }
@@ -247,6 +287,7 @@ export const useRadioStore = defineStore('radio', () => {
       }
     } finally {
       isLoading.value = false
+      void probeList(topStations.value)
     }
   }
 
@@ -272,6 +313,7 @@ export const useRadioStore = defineStore('radio', () => {
       }
     } finally {
       isLoading.value = false
+      void probeList(latestStations.value)
     }
   }
 
@@ -295,6 +337,7 @@ export const useRadioStore = defineStore('radio', () => {
       toastStore.showError('加载国内电台失败，已显示本地源')
     } finally {
       isLoading.value = false
+      void probeList(chinaStations.value)
     }
   }
 
@@ -337,6 +380,7 @@ export const useRadioStore = defineStore('radio', () => {
       toastStore.showError(`加载分类失败`)
     } finally {
       isLoading.value = false
+      void probeList(categoryStations.value)
     }
   }
 
@@ -378,6 +422,7 @@ export const useRadioStore = defineStore('radio', () => {
       provinceStations.value = []
     } finally {
       isLoading.value = false
+      void probeList(provinceStations.value)
     }
   }
 
@@ -463,6 +508,11 @@ export const useRadioStore = defineStore('radio', () => {
     getStationByUUID,
     resetSearch,
     markInvalid,
-    clearInvalid
+    clearInvalid,
+    probeMap,
+    probing,
+    probeList,
+    reProbe,
+    getProbeStatus
   }
 })
