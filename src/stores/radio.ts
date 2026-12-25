@@ -63,34 +63,22 @@ export const useRadioStore = defineStore('radio', () => {
   const selectedTag = ref('')
   const currentCategory = ref<string>('')
 
-  // ---------- 失效管理（按 stationuuid）----------
-  const getInvalidUUIDs = (): Set<string> => {
-    try {
-      const data = localStorage.getItem('invalid_stations')
-      if (data) {
-        const uuids = JSON.parse(data)
-        return new Set(uuids)
-      }
-    } catch {}
-    return new Set()
-  }
-
-  const saveInvalidUUIDs = (uuids: Set<string>) => {
-    localStorage.setItem('invalid_stations', JSON.stringify(Array.from(uuids)))
+  // ---------- 失效管理（已废弃，改为临时标记）----------
+  // 老做法是「点一下播不了就把台从列表里删掉、永久写进 localStorage」，
+  // 网络抖一下就能把一批本来能播的台永久干掉，刷新也不回来。
+  // 现在只做临时标记（probeMap），下次预检重新判定；这里保留空壳仅为兼容，
+  // 并在启动时清掉历史标记，让之前被误删的台全部回来。
+  const LEGACY_INVALID_KEY = 'invalid_stations'
+  const getInvalidUUIDs = (): Set<string> => new Set()
+  try {
+    localStorage.removeItem(LEGACY_INVALID_KEY)
+  } catch {
+    /* 隐私模式下 localStorage 不可用，忽略 */
   }
 
   const markInvalid = (station: RadioStation) => {
-    const invalid = getInvalidUUIDs()
-    invalid.add(station.stationuuid)
-    saveInvalidUUIDs(invalid)
-    // 从所有列表中移除
-    const filterList = (list: RadioStation[]) => list.filter(s => s.stationuuid !== station.stationuuid)
-    chinaStations.value = filterList(chinaStations.value)
-    categoryStations.value = filterList(categoryStations.value)
-    provinceStations.value = filterList(provinceStations.value)
-    topStations.value = filterList(topStations.value)
-    latestStations.value = filterList(latestStations.value)
-    stations.value = filterList(stations.value)
+    // 不再从任何列表里移除，只标成临时不可用，允许下次预检或手动重试复活
+    if (station && station.stationuuid) probeMap.value[station.stationuuid] = 'dead'
   }
 
   // ---------- 合并本地源与 API，构建备用 URL 列表 ----------
@@ -481,11 +469,12 @@ export const useRadioStore = defineStore('radio', () => {
   }
 
   const clearInvalid = () => {
-    localStorage.removeItem('invalid_stations')
+    // 清掉全部临时标记，让所有台重新参与预检
+    probeMap.value = {}
     loadChinaStations()
     loadTopStations()
     loadLatestStations()
-    toastStore.showInfo('已重置失效列表')
+    toastStore.showInfo('已清除失效标记，正在重新检测')
   }
 
   return {
