@@ -28,6 +28,8 @@ export const usePlayerStore = defineStore('player', () => {
   const isBuffering = ref(false)
 
   let playPromise: Promise<void> | null = null
+  // 卡顿重载的节流时间戳，避免对问题源反复 load
+  let lastStallReloadAt = 0
 
   const sleepTimer = ref<number | null>(null)
   const sleepTimerRemaining = ref(0)
@@ -55,12 +57,18 @@ export const usePlayerStore = defineStore('player', () => {
       audio.value = new Audio()
       audio.value.preload = 'metadata'
       audio.value.volume = volume.value
-      audio.value.crossOrigin = 'anonymous'
+      // 不要设置 crossOrigin：绝大多数电台流不返回 Access-Control-Allow-Origin，
+      // 一旦设成 'anonymous'，浏览器会直接拒绝加载该音频，表现就是「点了没反应」。
 
       audio.value.addEventListener('play', () => {
         isPlaying.value = true
         isLoading.value = false
         isBuffering.value = false
+        if ('mediaSession' in navigator) {
+          try {
+            navigator.mediaSession.playbackState = 'playing'
+          } catch {}
+        }
         if (currentStation.value) {
           historyStore.addToHistory(currentStation.value)
         }
@@ -68,10 +76,27 @@ export const usePlayerStore = defineStore('player', () => {
 
       audio.value.addEventListener('pause', () => {
         isPlaying.value = false
+        if ('mediaSession' in navigator) {
+          try {
+            navigator.mediaSession.playbackState = 'paused'
+          } catch {}
+        }
       })
 
       audio.value.addEventListener('waiting', () => {
         isBuffering.value = true
+      })
+
+      // 直播流卡住时浏览器不会触发 error，只会静默停止推进。
+      // 这里主动重载一次；带 8 秒节流，避免源本身有问题时无限重载。
+      audio.value.addEventListener('stalled', () => {
+        if (!audio.value || !currentStation.value) return
+        const now = Date.now()
+        if (now - lastStallReloadAt < 8000) return
+        lastStallReloadAt = now
+        console.warn('音频加载停滞，尝试重载')
+        audio.value.load()
+        audio.value.play().catch(() => {})
       })
 
       audio.value.addEventListener('canplay', () => {
@@ -142,7 +167,9 @@ export const usePlayerStore = defineStore('player', () => {
     }
   }
 
-  const playStation = async (station: RadioStation) => {
+  // 直播流的首次 play() 常因流未就绪直接失败，做退避重试，最多 2 次
+  const playStation = async (station: RadioStation, retryCount = 0): Promise<void> => {
+    const MAX_PLAY_RETRIES = 2
     if (!audio.value) initAudio()
 
     try {
@@ -173,23 +200,21 @@ export const usePlayerStore = defineStore('player', () => {
         throw new Error('无可用流地址')
       }
 
-      audio.value.src = firstUrl
-      audio.value.volume = volume.value
-      audio.value.muted = isMuted.value
-      audio.value.crossOrigin = 'anonymous'
+      if (!audio.value) {
+        throw new Error('播放器未初始化')
+      }
+      const audioEl = audio.value
+      audioEl.src = firstUrl
+      audioEl.volume = volume.value
+      audioEl.muted = isMuted.value
 
-      audio.value.load()
-      playPromise = audio.value.play()
+      audioEl.load()
+      playPromise = audioEl.play()
       await playPromise
 
       radioAPI.recordClick(station.stationuuid).catch(() => {})
 
-      if ('mediaSession' in navigator) {
-        navigator.mediaSession.metadata = new MediaMetadata({
-          title: station.name,
-          artist: station.country || '国内电台'
-        })
-      }
+      setupMediaSession(station)
 
       toastStore.showSuccess(`正在播放: ${station.name}`)
     } catch (err) {
@@ -197,6 +222,12 @@ export const usePlayerStore = defineStore('player', () => {
         if (err.name === 'AbortError' || err.name === 'NotAllowedError') {
           console.warn('播放被中断:', err.message)
           return
+        }
+        // 流未就绪 / 网络抖动：退避后重试，不要直接判死
+        if (retryCount < MAX_PLAY_RETRIES) {
+          console.warn(`播放失败，第 ${retryCount + 1} 次重试:`, err.message)
+          await new Promise(resolve => setTimeout(resolve, 800 * (retryCount + 1)))
+          return playStation(station, retryCount + 1)
         }
         const msg = err.message || '播放失败，请重试'
         error.value = msg
@@ -258,6 +289,30 @@ export const usePlayerStore = defineStore('player', () => {
     error.value = null
     isBuffering.value = false
     currentUrlIndex.value = 0
+  }
+
+  // 安卓锁屏 / 通知栏 / 蓝牙耳机上的媒体控制
+  function setupMediaSession(station: RadioStation) {
+    if (!('mediaSession' in navigator)) return
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: station.name,
+        artist: station.country || '国内电台',
+        album: '全球电台'
+      })
+      navigator.mediaSession.setActionHandler('play', () => {
+        resumeStation()
+      })
+      navigator.mediaSession.setActionHandler('pause', () => {
+        pauseStation()
+      })
+      navigator.mediaSession.setActionHandler('stop', () => {
+        stopStation()
+      })
+      navigator.mediaSession.playbackState = 'playing'
+    } catch (e) {
+      console.warn('MediaSession 设置失败:', e)
+    }
   }
 
   const setVolume = (value: number) => {
