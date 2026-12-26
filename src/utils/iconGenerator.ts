@@ -67,19 +67,31 @@ export const generateStationIcon = (stationName: string): GeneratedIcon => {
   return { text: badgeText(stationName), from: p.from, to: p.to, fg: p.fg }
 }
 
-/** 生成 SVG 数据 URL 作为兜底台标，视觉上和真台标同尺寸同圆角 */
+/**
+ * 生成 SVG 数据 URL 作为兜底台标。
+ * 无官方台标的多为地市/县市级广播，做成"地方台徽标"的样子：
+ * 台名（地名）在上、下方三道广播信号波纹，圆角方形底。
+ */
 export const generateIconDataUrl = (stationName: string): string => {
   const icon = generateStationIcon(stationName)
   const len = icon.text.length
-  const fontSize = len <= 2 ? 34 : len === 3 ? 28 : len === 4 ? 24 : len === 5 ? 20 : 17
-  const letterSpacing = len >= 5 ? 0 : 0.5
+  const fontSize = len <= 1 ? 36 : len === 2 ? 29 : len === 3 ? 24 : len === 4 ? 20 : 16
+  const letterSpacing = len >= 5 ? -1.5 : 0
+  // 信号波纹：三道同心半圆，越外越淡
+  const wave = (r: number, op: number) =>
+    `<path d="M${48 - r} 88 A${r} ${r} 0 0 1 ${48 + r} 88" fill="none" stroke="${icon.fg}" ` +
+    `stroke-opacity="${op}" stroke-width="3" stroke-linecap="round"/>`
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">` +
-    `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">` +
+    `<defs><linearGradient id="g" x1="0" y1="0" x2="0.7" y2="1">` +
     `<stop offset="0" stop-color="${icon.from}"/><stop offset="1" stop-color="${icon.to}"/>` +
     `</linearGradient></defs>` +
-    `<rect width="96" height="96" rx="26" fill="url(#g)"/>` +
-    `<text x="48" y="48" fill="${icon.fg}" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Noto Sans SC,sans-serif" ` +
+    `<rect width="96" height="96" rx="28" fill="url(#g)"/>` +
+    `<rect x="2.5" y="2.5" width="91" height="91" rx="26" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="2"/>` +
+    wave(11, 0.62) +
+    wave(18, 0.4) +
+    wave(25, 0.22) +
+    `<text x="48" y="38" fill="${icon.fg}" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Noto Sans SC,sans-serif" ` +
     `font-size="${fontSize}" font-weight="700" letter-spacing="${letterSpacing}" text-anchor="middle" dominant-baseline="central">` +
     `${icon.text.replace(/[<>&]/g, '')}</text></svg>`
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`

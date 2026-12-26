@@ -1,6 +1,6 @@
 <template>
-  <div
-    class="station-card card card-hover"
+  <article
+    class="scard"
     :class="{ 'is-current': isCurrent, 'is-dead': isDead }"
     role="button"
     tabindex="0"
@@ -8,56 +8,55 @@
     @keydown.enter="goToDetail"
   >
     <!-- 台标 -->
-    <div class="relative shrink-0">
+    <div class="scard-art">
       <img
-        v-if="station.favicon && !imgBroken && !isLocalTvLogo"
+        v-if="station.favicon && !imgBroken"
         :src="station.favicon"
         :alt="station.name"
-        class="w-[46px] h-[46px] rounded-[13px] object-contain bg-white"
+        class="scard-img"
+        :class="isLocalTvLogo ? 'bg-[#15181d]' : 'bg-white'"
         loading="lazy"
         @error="imgBroken = true"
       />
       <div
         v-else
-        class="w-[46px] h-[46px] rounded-[13px] cover-fallback"
+        class="scard-img scard-fallback"
         :style="{ backgroundImage: badgeGradient, fontSize: badgeFontSize }"
       >
         {{ badge.text }}
       </div>
+
       <span v-if="isCurrent && playerStore.isPlaying" class="eq" aria-hidden="true">
         <i /><i /><i />
       </span>
+      <span v-if="isDead" class="dead-chip">无响应</span>
     </div>
 
-    <!-- 文字 -->
-    <div class="min-w-0 flex-1">
-      <div class="flex items-center gap-2 min-w-0">
-        <h3 class="text-[14.5px] font-semibold t1 truncate leading-tight">{{ station.name }}</h3>
-        <span v-if="isDead" class="dead-chip">无响应</span>
-      </div>
-      <p class="text-[12px] t3 truncate leading-tight mt-[4px]">{{ meta }}</p>
-    </div>
+    <!-- 台名 / 元信息 -->
+    <h3 class="scard-name">{{ station.name }}</h3>
+    <p class="scard-meta">{{ meta }}</p>
 
-    <!-- 操作 -->
-    <div class="flex items-center gap-1 shrink-0" @click.stop>
-      <button class="icon-btn" :title="isFav ? '取消收藏' : '收藏'" @click="toggleFavorite">
-        <HeartIcon
-          class="w-[18px] h-[18px]"
-          :class="isFav ? 'fill-current' : ''"
-          :style="isFav ? 'color: var(--danger)' : ''"
-        />
+    <!-- 操作行 -->
+    <div class="scard-foot" @click.stop>
+      <button
+        class="foot-btn"
+        :class="{ 'is-fav': isFav }"
+        :title="isFav ? '取消收藏' : '收藏'"
+        @click="toggleFavorite"
+      >
+        <HeartIcon class="w-[17px] h-[17px]" :class="isFav ? 'fill-current' : ''" />
       </button>
       <button
-        class="card-play"
+        class="foot-play"
         :disabled="isDead"
         :title="isDead ? '该电台当前无响应' : isCurrent && playerStore.isPlaying ? '暂停' : '播放'"
         @click="handlePlay"
       >
-        <PauseIcon v-if="isCurrent && playerStore.isPlaying" class="w-[16px] h-[16px]" />
-        <PlayIcon v-else class="w-[16px] h-[16px]" />
+        <PauseIcon v-if="isCurrent && playerStore.isPlaying" class="w-[17px] h-[17px]" />
+        <PlayIcon v-else class="w-[17px] h-[17px] translate-x-[1px]" />
       </button>
     </div>
-  </div>
+  </article>
 </template>
 
 <script setup lang="ts">
@@ -83,19 +82,17 @@ const toastStore = useToastStore()
 
 const imgBroken = ref(false)
 
-const initial = computed(() => (props.station.name || '?').charAt(0).toUpperCase())
-
-// 兜底徽标：按台名生成 1-4 字的渐变方块，保证每张卡片都有台标
+// 兜底徽标：按台名生成 1-6 字的渐变图标，保证每张卡片都有台标
 const badge = computed(() => generateStationIcon(props.station.name || ''))
 const badgeGradient = computed(
-  () => `linear-gradient(135deg, ${badge.value.from} 0%, ${badge.value.to} 100%)`
+  () => `linear-gradient(150deg, ${badge.value.from} 0%, ${badge.value.to} 100%)`
 )
 const badgeFontSize = computed(() => {
   const l = badge.value.text.length
-  return l <= 2 ? '15px' : l <= 4 ? '12px' : '10px'
+  return l <= 2 ? '18px' : l <= 4 ? '14px' : '12px'
 })
 
-// 本地电视/卫视台标多为白色或浅色图形，放在白卡上会看不清，给深色底
+// 电视/卫视台标多为白色图形，浅色卡片上看不清，给深色底
 const isLocalTvLogo = computed(() => (props.station.favicon || '').includes('logos/tv/'))
 
 const isFav = computed(() => favoritesStore.isFavorite(props.station.stationuuid))
@@ -104,8 +101,6 @@ const isCurrent = computed(
   () => playerStore.currentStation?.stationuuid === props.station.stationuuid
 )
 
-// 后台巡检：dead 表示这条流当前连不上，标灰禁点。
-// 先认持久化的巡检结论（跨会话有效），再退回本次会话的临时预检结果。
 const DEAD_TTL = 30 * 60 * 1000
 const probeStatus = computed<'ok' | 'dead' | undefined>(() => {
   const h = healthStore.records.value[props.station.stationuuid]
@@ -115,7 +110,6 @@ const probeStatus = computed<'ok' | 'dead' | undefined>(() => {
 })
 const isDead = computed(() => probeStatus.value === 'dead')
 
-// 副标题：地区 · 分类（英文 tag 映射成中文，别把 M3U8 这种内部名词摆给用户）
 const TAG_LABELS: Record<string, string> = {
   music: '音乐',
   news: '新闻',
@@ -177,77 +171,167 @@ const handlePlay = async () => {
 </script>
 
 <style scoped>
-.station-card {
+.scard {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
-  padding: 12px;
+  gap: 0;
+  padding: 14px 10px 10px;
+  border-radius: 18px;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 2px rgba(15, 20, 30, 0.04);
   cursor: pointer;
   outline: none;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
-.station-card:focus-visible {
+.scard:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(15, 20, 30, 0.09);
+}
+
+.scard:focus-visible {
   box-shadow: 0 0 0 4px var(--brand-weak);
 }
 
-.station-card.is-current {
-  border-color: color-mix(in srgb, var(--brand) 45%, var(--line));
+.scard.is-current {
+  border-color: color-mix(in srgb, var(--brand) 55%, var(--line));
+  background: color-mix(in srgb, var(--brand) 6%, var(--bg-elev));
 }
 
-.station-card.is-dead {
+.scard.is-dead {
   opacity: 0.55;
   filter: saturate(0.35);
 }
 
-.dead-chip {
-  flex-shrink: 0;
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1;
-  padding: 3px 6px;
-  border-radius: 999px;
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
+.scard-art {
+  position: relative;
+  margin-bottom: 10px;
 }
 
-.card-play {
+.scard-img {
+  width: 64px;
+  height: 64px;
+  border-radius: 19px;
+  object-fit: contain;
+  box-shadow: 0 2px 8px rgba(15, 20, 30, 0.1);
+}
+
+.scard-fallback {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  line-height: 1;
+  text-align: center;
+  padding: 0 3px;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.18), 0 2px 8px rgba(15, 20, 30, 0.1);
+}
+
+.scard-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.32;
+  color: var(--text-1);
+  text-align: center;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 2.64em;
+  word-break: break-word;
+}
+
+.scard-meta {
+  font-size: 11.5px;
+  color: var(--text-3);
+  text-align: center;
+  margin-top: 3px;
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scard-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 10px;
+  padding: 0 2px;
+}
+
+.foot-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  color: var(--text-3);
+  transition: color 0.15s ease, background 0.15s ease;
+}
+.foot-btn:hover {
+  background: var(--bg-sunken);
+  color: var(--text-1);
+}
+.foot-btn.is-fav {
+  color: var(--danger);
+}
+
+.foot-play {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
   border-radius: 999px;
   background: var(--brand);
   color: #fff;
   transition: transform 0.16s ease, filter 0.16s ease;
 }
-html.dark .card-play {
+html.dark .foot-play {
   color: #06121f;
 }
-.card-play:hover:not(:disabled) {
+.foot-play:hover:not(:disabled) {
   filter: brightness(1.08);
 }
-.card-play:active:not(:disabled) {
+.foot-play:active:not(:disabled) {
   transform: scale(0.92);
 }
-.card-play:disabled {
+.foot-play:disabled {
   background: var(--line-strong);
   color: var(--text-3);
   cursor: not-allowed;
 }
-html.dark .card-play:disabled {
-  color: var(--text-3);
+
+.dead-chip {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 999px;
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, var(--bg-elev));
+  white-space: nowrap;
 }
 
 /* 播放中的三根跳动音柱 */
 .eq {
   position: absolute;
-  right: -3px;
-  bottom: -3px;
+  right: -4px;
+  bottom: -4px;
   display: flex;
   align-items: flex-end;
   gap: 2px;
-  height: 12px;
-  padding: 2px 3px;
+  height: 14px;
+  padding: 2px 4px;
   border-radius: 999px;
   background: var(--bg-elev);
   border: 1px solid var(--line);
@@ -260,15 +344,15 @@ html.dark .card-play:disabled {
   animation: eq 0.9s ease-in-out infinite;
 }
 .eq i:nth-child(1) {
-  height: 4px;
+  height: 5px;
   animation-delay: 0s;
 }
 .eq i:nth-child(2) {
-  height: 8px;
+  height: 9px;
   animation-delay: 0.18s;
 }
 .eq i:nth-child(3) {
-  height: 5px;
+  height: 6px;
   animation-delay: 0.36s;
 }
 @keyframes eq {

@@ -9,10 +9,11 @@
       <!-- 封面 -->
       <div class="relative shrink-0">
         <img
-          v-if="playerStore.currentStation.favicon && !imgBroken && !isLocalTvLogo"
+          v-if="playerStore.currentStation.favicon && !imgBroken"
           :src="playerStore.currentStation.favicon"
           :alt="playerStore.currentStation.name"
-          class="w-11 h-11 rounded-[12px] object-contain bg-white"
+          class="w-11 h-11 rounded-[12px] object-contain"
+          :class="isLocalTvLogo ? 'bg-[#15181d]' : 'bg-white'"
           @error="imgBroken = true"
         />
         <div
@@ -137,9 +138,14 @@ const toggleFavorite = () => {
 
 @media (min-width: 768px) {
   .playerbar {
-    left: 232px;
-    bottom: 0;
+    left: 244px;
+    right: 12px;
+    bottom: 12px;
     height: 72px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: 0 10px 30px rgba(15, 20, 30, 0.12);
+    overflow: hidden;
   }
 }
 

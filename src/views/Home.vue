@@ -42,13 +42,11 @@
         <div class="hscroll mb-3">
           <div v-for="i in 5" :key="'p' + i" class="skeleton h-[34px] w-[64px] rounded-full" />
         </div>
-        <div class="grid gap-2.5 md:grid-cols-2">
-          <div v-for="i in 8" :key="'s' + i" class="card flex items-center gap-3 p-3">
-            <div class="skeleton w-[46px] h-[46px] rounded-[13px]" />
-            <div class="flex-1 space-y-2">
-              <div class="skeleton h-3 w-2/3" />
-              <div class="skeleton h-2.5 w-1/3" />
-            </div>
+        <div class="grid gap-2.5 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          <div v-for="i in 10" :key="'s' + i" class="card flex flex-col items-center gap-2 p-3">
+            <div class="skeleton w-[58px] h-[58px] rounded-[17px]" />
+            <div class="skeleton h-3 w-2/3" />
+            <div class="skeleton h-2.5 w-1/2" />
           </div>
         </div>
       </div>
@@ -134,7 +132,7 @@
             <p class="text-[13px] t3">这个筛选下暂时没有电台</p>
           </div>
 
-          <div v-else class="grid gap-2.5 md:grid-cols-2">
+          <div v-else class="grid gap-2.5 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 items-start">
             <StationCard
               v-for="station in visibleList"
               :key="station.stationuuid"

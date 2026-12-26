@@ -20,55 +20,66 @@
       </div>
 
       <div v-else-if="station" class="max-w-[720px] mx-auto">
-        <!-- 主卡 -->
-        <div class="card p-5 md:p-6">
-          <div class="flex items-center gap-4">
-            <div class="relative shrink-0">
-              <img
-                v-if="station.favicon && !imgBroken"
-                :src="station.favicon"
-                :alt="station.name"
-                class="w-[88px] h-[88px] rounded-[24px] object-contain shadow-lg"
-                :class="isLocalTvLogo ? 'bg-[#15181d]' : 'bg-white'"
-                @error="imgBroken = true"
-              />
-              <div
-                v-else
-                class="w-[88px] h-[88px] rounded-[24px] cover-fallback"
-                :style="{ backgroundImage: badgeGradient, fontSize: badgeFontSize }"
+        <!-- 主卡：大台标 + 居中操作区 -->
+        <div class="hero card">
+          <div class="hero-glow" />
+          <div class="hero-body">
+            <img
+              v-if="station.favicon && !imgBroken"
+              :src="station.favicon"
+              :alt="station.name"
+              class="hero-logo"
+              :class="isLocalTvLogo ? 'bg-[#15181d]' : 'bg-white'"
+              @error="imgBroken = true"
+            />
+            <div
+              v-else
+              class="hero-logo cover-fallback"
+              :style="{ backgroundImage: badgeGradient, fontSize: badgeFontSize }"
+            >
+              {{ badge.text }}
+            </div>
+
+            <h1 class="hero-name">{{ station.name }}</h1>
+            <p class="hero-sub">{{ subtitle }}</p>
+
+            <div class="flex items-center justify-center gap-1.5 mt-2 min-h-[22px]">
+              <span
+                v-if="probeStatus === 'dead'"
+                class="tag"
+                style="color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent)"
               >
-                {{ badge.text }}
-              </div>
+                源无响应
+              </span>
+              <span
+                v-else-if="probeStatus === 'ok'"
+                class="tag"
+                style="color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent)"
+              >
+                源可用
+              </span>
+              <span v-if="isCurrentPlaying" class="tag brand-tag">正在收听</span>
             </div>
 
-            <div class="min-w-0 flex-1">
-              <h1 class="text-[19px] font-bold t1 leading-tight truncate">{{ station.name }}</h1>
-              <p class="text-[13px] t3 mt-1">{{ subtitle }}</p>
-              <div class="flex flex-wrap gap-1.5 mt-2.5">
-                <span v-if="probeStatus === 'dead'" class="tag" style="color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent)">
-                  源无响应
-                </span>
-                <span v-if="probeStatus === 'ok'" class="tag" style="color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent)">
-                  源可用
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-2.5 mt-5">
-            <button class="btn-primary flex-1" :disabled="probeStatus === 'dead'" @click="handlePlay">
-              <PauseIcon v-if="isCurrentPlaying" class="w-[17px] h-[17px]" />
-              <PlayIcon v-else class="w-[17px] h-[17px]" />
-              {{ isCurrentPlaying ? '暂停' : '收听' }}
-            </button>
-            <button class="btn-ghost !px-5" @click="toggleFavorite">
-              <HeartIcon
-                class="w-[17px] h-[17px]"
-                :class="isFavorited ? 'fill-current' : ''"
+            <div class="flex items-center justify-center gap-3 mt-5">
+              <button
+                class="hero-play"
+                :disabled="probeStatus === 'dead'"
+                :title="isCurrentPlaying ? '暂停' : '收听'"
+                @click="handlePlay"
+              >
+                <PauseIcon v-if="isCurrentPlaying" class="w-[24px] h-[24px]" />
+                <PlayIcon v-else class="w-[24px] h-[24px] translate-x-[1px]" />
+              </button>
+              <button
+                class="hero-fav"
+                :title="isFavorited ? '取消收藏' : '收藏'"
                 :style="isFavorited ? 'color: var(--danger)' : ''"
-              />
-              {{ isFavorited ? '已收藏' : '收藏' }}
-            </button>
+                @click="toggleFavorite"
+              >
+                <HeartIcon class="w-[20px] h-[20px]" :class="isFavorited ? 'fill-current' : ''" />
+              </button>
+            </div>
           </div>
         </div>
 
@@ -255,5 +266,104 @@ onMounted(async () => {
 .empty {
   padding: 64px 16px;
   text-align: center;
+}
+
+.hero {
+  position: relative;
+  overflow: hidden;
+  padding: 30px 20px 26px;
+}
+
+.hero-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    120% 80% at 50% 0%,
+    color-mix(in srgb, var(--brand) 20%, transparent) 0%,
+    transparent 68%
+  );
+}
+
+.hero-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.hero-logo {
+  width: 112px;
+  height: 112px;
+  border-radius: 30px;
+  object-fit: contain;
+  box-shadow: 0 12px 30px rgba(15, 20, 30, 0.18);
+}
+
+.hero-name {
+  margin-top: 16px;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text-1);
+  letter-spacing: 0.2px;
+}
+
+.hero-sub {
+  margin-top: 5px;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.brand-tag {
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 12%, transparent);
+  border-color: transparent;
+}
+
+.hero-play {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--brand) 38%, transparent);
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+html.dark .hero-play {
+  color: #06121f;
+}
+.hero-play:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+.hero-play:active:not(:disabled) {
+  transform: scale(0.94);
+}
+.hero-play:disabled {
+  background: var(--line-strong);
+  box-shadow: none;
+  color: var(--text-3);
+  cursor: not-allowed;
+}
+
+.hero-fav {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg-elev);
+  color: var(--text-2);
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+.hero-fav:hover {
+  border-color: var(--line-strong);
+}
+.hero-fav:active {
+  transform: scale(0.94);
 }
 </style>
