@@ -9,14 +9,18 @@
       <!-- 封面 -->
       <div class="relative shrink-0">
         <img
-          v-if="playerStore.currentStation.favicon && !imgBroken"
+          v-if="playerStore.currentStation.favicon && !imgBroken && !isTvLogo"
           :src="playerStore.currentStation.favicon"
           :alt="playerStore.currentStation.name"
           class="w-11 h-11 rounded-[12px] object-cover"
           @error="imgBroken = true"
         />
-        <div v-else class="w-11 h-11 rounded-[12px] cover-fallback text-[15px]">
-          {{ initial }}
+        <div
+          v-else
+          class="w-11 h-11 rounded-[12px] cover-fallback"
+          :style="{ backgroundImage: badgeGradient, fontSize: badgeFontSize }"
+        >
+          {{ badge.text }}
         </div>
         <span v-if="playerStore.isPlaying" class="playing-dot" />
       </div>
@@ -60,6 +64,7 @@ import { computed, ref, watch } from 'vue'
 import { usePlayerStore } from '@/stores/player'
 import { useFavoritesStore } from '@/stores/favorites'
 import { PlayIcon, PauseIcon, HeartIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { generateStationIcon } from '@/utils/iconGenerator'
 
 const playerStore = usePlayerStore()
 const favoritesStore = useFavoritesStore()
@@ -72,6 +77,20 @@ const isFav = computed(() =>
 )
 
 const initial = computed(() => (playerStore.currentStation?.name || '?').charAt(0).toUpperCase())
+
+// 兜底徽标：与列表卡片同一套生成规则，播放条和卡片不会一个蓝一个紫
+const badge = computed(() => generateStationIcon(playerStore.currentStation?.name || ''))
+const badgeGradient = computed(
+  () => `linear-gradient(135deg, ${badge.value.from} 0%, ${badge.value.to} 100%)`
+)
+const badgeFontSize = computed(() => {
+  const l = badge.value.text.length
+  return l <= 2 ? '14px' : l <= 4 ? '11px' : '9px'
+})
+
+const isTvLogo = computed(() =>
+  (playerStore.currentStation?.favicon || '').includes('logos/tv/')
+)
 
 const subtitle = computed(() => {
   const s = playerStore.currentStation

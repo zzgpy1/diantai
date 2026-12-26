@@ -10,15 +10,19 @@
     <!-- 台标 -->
     <div class="relative shrink-0">
       <img
-        v-if="station.favicon && !imgBroken"
+        v-if="station.favicon && !imgBroken && !isTvLogo"
         :src="station.favicon"
         :alt="station.name"
         class="w-[46px] h-[46px] rounded-[13px] object-cover"
         loading="lazy"
         @error="imgBroken = true"
       />
-      <div v-else class="w-[46px] h-[46px] rounded-[13px] cover-fallback text-[16px]">
-        {{ initial }}
+      <div
+        v-else
+        class="w-[46px] h-[46px] rounded-[13px] cover-fallback"
+        :style="{ backgroundImage: badgeGradient, fontSize: badgeFontSize }"
+      >
+        {{ badge.text }}
       </div>
       <span v-if="isCurrent && playerStore.isPlaying" class="eq" aria-hidden="true">
         <i /><i /><i />
@@ -65,6 +69,7 @@ import { useFavoritesStore } from '@/stores/favorites'
 import { useToastStore } from '@/stores/toast'
 import { useHealthStore } from '@/stores/health'
 import type { RadioStation } from '@/types/radio'
+import { generateStationIcon } from '@/utils/iconGenerator'
 import { PlayIcon, PauseIcon, HeartIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps<{ station: RadioStation }>()
@@ -79,6 +84,20 @@ const toastStore = useToastStore()
 const imgBroken = ref(false)
 
 const initial = computed(() => (props.station.name || '?').charAt(0).toUpperCase())
+
+// 兜底徽标：按台名生成 1-4 字的渐变方块，保证每张卡片都有台标
+const badge = computed(() => generateStationIcon(props.station.name || ''))
+const badgeGradient = computed(
+  () => `linear-gradient(135deg, ${badge.value.from} 0%, ${badge.value.to} 100%)`
+)
+const badgeFontSize = computed(() => {
+  const l = badge.value.text.length
+  return l <= 2 ? '15px' : l <= 4 ? '12px' : '10px'
+})
+
+// 46px 卡片里横向电视台标会被压到 20px 高、糊成一团，所以列表统一用渐变徽标；
+// 真台标只在详情页大尺寸（88px）显示
+const isTvLogo = computed(() => (props.station.favicon || '').includes('logos/tv/'))
 
 const isFav = computed(() => favoritesStore.isFavorite(props.station.stationuuid))
 

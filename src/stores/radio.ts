@@ -153,6 +153,9 @@ export const useRadioStore = defineStore('radio', () => {
   }
 
   // ---------- 核心数据加载 ----------
+  // 本地台标可能只是兜底的生成式徽标（data:image/svg），拿到真台标就该替换
+  const isGeneratedLogo = (f?: string) => !f || f.startsWith('data:image/svg')
+
   // 本地源直接出列表：不等任何网络请求，保证首屏秒开
   const buildLocalList = (list: RadioStation[] = localStations): RadioStation[] =>
     list.map(s => ({ ...s, allUrls: [s.url] }))
@@ -170,7 +173,7 @@ export const useRadioStore = defineStore('radio', () => {
       for (const local of list) {
         const hit = byName.get((local.name || '').trim())
         if (!hit) continue
-        if (!local.favicon && hit.favicon) local.favicon = hit.favicon
+        if (isGeneratedLogo(local.favicon) && hit.favicon) local.favicon = hit.favicon
         if (!local.tags && hit.tags) local.tags = hit.tags
         if (!local.codec && hit.codec) local.codec = hit.codec
         if (!local.bitrate && hit.bitrate) local.bitrate = hit.bitrate
@@ -263,7 +266,7 @@ export const useRadioStore = defineStore('radio', () => {
       for (const local of stations.value) {
         const hit = byName.get((local.name || '').trim())
         if (!hit) continue
-        if (!local.favicon && hit.favicon) local.favicon = hit.favicon
+        if (isGeneratedLogo(local.favicon) && hit.favicon) local.favicon = hit.favicon
         if (!local.bitrate && hit.bitrate) local.bitrate = hit.bitrate
       }
     } catch (err) {

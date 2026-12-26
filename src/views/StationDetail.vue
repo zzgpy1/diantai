@@ -28,11 +28,16 @@
                 v-if="station.favicon && !imgBroken"
                 :src="station.favicon"
                 :alt="station.name"
-                class="w-[88px] h-[88px] rounded-[24px] object-cover"
+                class="w-[88px] h-[88px] rounded-[24px]"
+                :class="isTvLogo ? 'object-contain bg-white' : 'object-cover'"
                 @error="imgBroken = true"
               />
-              <div v-else class="w-[88px] h-[88px] rounded-[24px] cover-fallback text-[30px]">
-                {{ initial }}
+              <div
+                v-else
+                class="w-[88px] h-[88px] rounded-[24px] cover-fallback"
+                :style="{ backgroundImage: badgeGradient, fontSize: badgeFontSize }"
+              >
+                {{ badge.text }}
               </div>
             </div>
 
@@ -115,6 +120,7 @@ import { useToastStore } from '@/stores/toast'
 import type { RadioStation } from '@/types/radio'
 import BackButton from '@/components/common/BackButton.vue'
 import { PlayIcon, PauseIcon, HeartIcon, SignalSlashIcon } from '@heroicons/vue/24/outline'
+import { generateStationIcon } from '@/utils/iconGenerator'
 
 const route = useRoute()
 const radioStore = useRadioStore()
@@ -127,6 +133,18 @@ const loading = ref(true)
 const imgBroken = ref(false)
 
 const initial = computed(() => (station.value?.name || '?').charAt(0).toUpperCase())
+
+// 兜底徽标：与列表卡片同一套规则，详情页大图也不会空着
+const badge = computed(() => generateStationIcon(station.value?.name || ''))
+const badgeGradient = computed(
+  () => `linear-gradient(135deg, ${badge.value.from} 0%, ${badge.value.to} 100%)`
+)
+const badgeFontSize = computed(() => {
+  const l = badge.value.text.length
+  return l <= 2 ? '32px' : l <= 4 ? '26px' : '19px'
+})
+
+const isTvLogo = computed(() => (station.value?.favicon || '').includes('logos/tv/'))
 
 const tags = computed(() => {
   if (!station.value?.tags) return []
