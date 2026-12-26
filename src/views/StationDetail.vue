@@ -28,8 +28,8 @@
                 v-if="station.favicon && !imgBroken"
                 :src="station.favicon"
                 :alt="station.name"
-                class="w-[88px] h-[88px] rounded-[24px]"
-                :class="isTvLogo ? 'object-contain bg-white' : 'object-cover'"
+                class="w-[88px] h-[88px] rounded-[24px] object-contain shadow-lg"
+                :class="isLocalTvLogo ? 'bg-[#15181d]' : 'bg-white'"
                 @error="imgBroken = true"
               />
               <div
@@ -144,7 +144,7 @@ const badgeFontSize = computed(() => {
   return l <= 2 ? '32px' : l <= 4 ? '26px' : '19px'
 })
 
-const isTvLogo = computed(() => (station.value?.favicon || '').includes('logos/tv/'))
+const isLocalTvLogo = computed(() => (station.value?.favicon || '').includes('logos/tv/'))
 
 const tags = computed(() => {
   if (!station.value?.tags) return []

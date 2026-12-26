@@ -2,6 +2,7 @@
 import type { RadioStation } from '@/types/radio'
 import { qtfmLogos } from './stationLogos'
 import { nameLogos } from './nameLogos'
+import { streamLogos } from './streamLogos'
 import { generateIconDataUrl } from '@/utils/iconGenerator'
 
 // 原始数据（您提供的列表，每行格式：名称,URL）
@@ -1164,12 +1165,12 @@ function parseLocalStations(): RadioStation[] {
       tags = tags.replace(/,$/, '')
     }
 
-    // 台标三级优先：蜻蜓官方封面 -> 本地电视/卫视台标 -> 生成式徽标。
-    // 最后一级保证每个台都有台标，不会出现「一半有图一半空」。
+    // 台标优先级：蜻蜓官方封面 -> 源站真台标 -> 本地电视/卫视台标 -> 生成式徽标
     const qtId = url.match(/lhttp(?:-hw)?\.(?:qingting\.fm|qtfm\.cn)\/live\/(\d+)\//i)?.[1]
     const localLogo = nameLogos[name]
     const favicon =
       (qtId && qtfmLogos[qtId]) ||
+      streamLogos[url] ||
       (localLogo ? `${import.meta.env.BASE_URL}${localLogo}` : '') ||
       generateIconDataUrl(name)
 

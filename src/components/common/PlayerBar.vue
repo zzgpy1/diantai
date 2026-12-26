@@ -9,10 +9,10 @@
       <!-- 封面 -->
       <div class="relative shrink-0">
         <img
-          v-if="playerStore.currentStation.favicon && !imgBroken && !isTvLogo"
+          v-if="playerStore.currentStation.favicon && !imgBroken && !isLocalTvLogo"
           :src="playerStore.currentStation.favicon"
           :alt="playerStore.currentStation.name"
-          class="w-11 h-11 rounded-[12px] object-cover"
+          class="w-11 h-11 rounded-[12px] object-contain bg-white"
           @error="imgBroken = true"
         />
         <div
@@ -88,10 +88,9 @@ const badgeFontSize = computed(() => {
   return l <= 2 ? '14px' : l <= 4 ? '11px' : '9px'
 })
 
-const isTvLogo = computed(() =>
+const isLocalTvLogo = computed(() =>
   (playerStore.currentStation?.favicon || '').includes('logos/tv/')
 )
-
 const subtitle = computed(() => {
   const s = playerStore.currentStation
   if (!s) return ''
