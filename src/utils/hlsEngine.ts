@@ -46,7 +46,11 @@ export function attachHls(audioEl: HTMLAudioElement, url: string, hooks: HlsHook
     fragLoadingTimeOut: 15000,
     fragLoadingMaxRetry: 3,
     enableWorker: true,
-    lowLatencyMode: false
+    lowLatencyMode: false,
+    // 手机后台/锁屏时内存吃紧，MSE 的 SourceBuffer 会被系统回收导致静默停播。
+    // 关掉回看缓冲、限制总缓冲体积，能明显少掉这类「锁屏一会儿就没声」的情况。
+    backBufferLength: 0,
+    maxBufferSize: 6 * 1000 * 1000
   })
 
   hls.on(Hls.Events.MANIFEST_PARSED, () => {
@@ -103,4 +107,18 @@ export function detachHls(): void {
 
 export function hasActiveHls(): boolean {
   return instance !== null
+}
+
+/**
+ * 手机从锁屏/后台回到前台时调用。
+ * 页面被系统冷冻期间 hls.js 拉不到分片、SourceBuffer 里的数据也过期了，
+ * 表现就是「回到前台还在播但其实已经断流」。这里主动续拉一次，必要时重载清单。
+ */
+export function resumeHls(): void {
+  if (!instance) return
+  try {
+    instance.startLoad()
+  } catch {
+    /* 实例可能已被销毁，忽略 */
+  }
 }
