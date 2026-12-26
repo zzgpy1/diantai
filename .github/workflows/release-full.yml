@@ -254,7 +254,7 @@ jobs:
                   applicationId "com.chinaradio.app"
                   minSdkVersion rootProject.ext.minSdkVersion
                   targetSdkVersion rootProject.ext.targetSdkVersion
-                  versionCode 1
+                  versionCode Integer.parseInt(System.getenv("VERSION_CODE") ?: "2002700")
                   versionName System.getenv("VERSION_NAME") ?: "2.0.3"
                   testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
               }
@@ -294,7 +294,15 @@ jobs:
           EOF
 
       - name: Set version from package.json
-        run: echo "VERSION_NAME=$(node -p "require('./package.json').version")" >> $GITHUB_ENV
+        run: |
+          V=$(node -p "require('./package.json').version")
+          MA=$(echo "$V" | cut -d. -f1)
+          MI=$(echo "$V" | cut -d. -f2)
+          PA=$(echo "$V" | cut -d. -f3)
+          CODE=$((MA*1000000 + MI*10000 + PA))
+          echo "VERSION_NAME=$V" >> $GITHUB_ENV
+          echo "VERSION_CODE=$CODE" >> $GITHUB_ENV
+          echo "app version $V -> versionName $V / versionCode $CODE"
 
       - name: Build Android APK (Release)
         run: |
@@ -304,6 +312,7 @@ jobs:
         env:
           KEYSTORE_FILE: app/release.keystore
           VERSION_NAME: ${{ env.VERSION_NAME }}
+          VERSION_CODE: ${{ env.VERSION_CODE }}
 
       - name: Verify APK integrity
         run: |
