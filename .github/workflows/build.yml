@@ -45,6 +45,11 @@ jobs:
           ls -la dist/ | head -20
           echo "Build successful"
 
+      # 自定义域靠 dist/CNAME 随产物一起发布。
+      # 少了这一步，gh-pages 每次重建都会把 CNAME 冲掉，Pages 的自定义域就掉线。
+      - name: Write CNAME
+        run: echo "diantai.19860519.de5.net" > dist/CNAME
+
       - name: Upload dist
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
@@ -74,3 +79,4 @@ jobs:
           user_name: 'github-actions[bot]'
           user_email: '41898282+github-actions[bot]@users.noreply.github.com'
           commit_message: 'deploy: ${{ github.sha }}'
+
