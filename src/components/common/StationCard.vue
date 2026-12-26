@@ -240,7 +240,9 @@ const handlePlay = async () => {
   height: 64px;
   border-radius: 19px;
   object-fit: contain;
-  box-shadow: 0 2px 8px rgba(15, 20, 30, 0.1);
+  box-shadow:
+    0 2px 8px rgba(15, 20, 30, 0.1),
+    0 0 0 1px rgba(15, 20, 30, 0.07);
 }
 
 .scard-fallback {
