@@ -7,7 +7,13 @@ import { useToastStore } from './toast'
 import { useSettingsStore } from './settings'
 import { radioAPI } from '@/services/radioApi'
 import { useRadioStore } from './radio'
-import { attachHls, detachHls, isHlsUrl, canUseHls } from '@/utils/hlsEngine'
+import { attachHls, detachHls, resumeHls, hasActiveHls, isHlsUrl, canUseHls } from '@/utils/hlsEngine'
+
+// 屏幕唤醒锁的最小结构。不直接引 WakeLockSentinel，老版本 TS lib 里没有这个定义。
+interface WakeLockLike {
+  release?: () => Promise<void>
+  addEventListener?: (type: string, listener: () => void) => void
+}
 
 export const usePlayerStore = defineStore('player', () => {
   const favoritesStore = useFavoritesStore()
@@ -31,6 +37,12 @@ export const usePlayerStore = defineStore('player', () => {
   let playPromise: Promise<void> | null = null
   // 卡顿重载的节流时间戳，避免对问题源反复 load
   let lastStallReloadAt = 0
+  // 用户意图：他到底想不想听。真实播放状态可能被系统暂停，
+  // 单看 audio.paused 分不清「用户按了暂停」和「锁屏被系统掐了」，所以单独记一份。
+  let desiredPlaying = false
+  let wakeLock: WakeLockLike | null = null
+  let lifecycleBound = false
+  let lastResumeAttemptAt = 0
 
   const sleepTimer = ref<number | null>(null)
   const sleepTimerRemaining = ref(0)
@@ -82,11 +94,96 @@ export const usePlayerStore = defineStore('player', () => {
     stopStation()
   }
 
+  // 锁屏/后台被系统掐掉的声音，回到前台或媒体键唤醒时补一次。
+  // 只在「确实想播」且「实际停了」时动手，避免和用户操作打架。
+  const trySilentResume = (): void => {
+    const el = audio.value
+    if (!el || !desiredPlaying || !el.paused) return
+    const now = Date.now()
+    if (now - lastResumeAttemptAt < 3000) return
+    lastResumeAttemptAt = now
+    el.play().catch(() => {
+      /* 没有用户手势时浏览器会拒，静默失败等下一次机会 */
+    })
+  }
+
+  const requestWakeLock = async (): Promise<void> => {
+    if (wakeLock) return
+    const api = (navigator as unknown as {
+      wakeLock?: { request?: (type: string) => Promise<WakeLockLike> }
+    }).wakeLock
+    if (!api?.request) return
+    try {
+      wakeLock = await api.request('screen')
+      wakeLock.addEventListener?.('release', () => {
+        wakeLock = null
+      })
+    } catch {
+      /* 不支持、低电量模式、页面不可见时会拒绝，忽略即可 */
+    }
+  }
+
+  const releaseWakeLock = (): void => {
+    try {
+      wakeLock?.release?.()
+    } catch {
+      /* 忽略 */
+    }
+    wakeLock = null
+  }
+
+  // 从后台/锁屏回来的统一补救：续拉 HLS 分片，必要时重新起播
+  const handleForeground = (): void => {
+    resumeHls()
+    trySilentResume()
+  }
+
+  const bindLifecycle = (): void => {
+    if (lifecycleBound) return
+    lifecycleBound = true
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        if (desiredPlaying) void requestWakeLock()
+        handleForeground()
+      } else {
+        // 锁屏瞬间就放锁，别和系统抢
+        releaseWakeLock()
+      }
+    })
+
+    // bfcache 恢复（安卓返回键、iOS 侧滑返回）
+    window.addEventListener('pageshow', () => handleForeground())
+    // Page Lifecycle：被系统冷冻后解冻
+    document.addEventListener('resume', () => handleForeground())
+    // 断网重连——直播断流十有八九是网络先断
+    window.addEventListener('online', () => handleForeground())
+    // 部分浏览器只在窗口重新获得焦点时才真正唤醒页面
+    window.addEventListener('focus', () => {
+      if (desiredPlaying) handleForeground()
+    })
+  }
+
   const initAudio = () => {
     if (!audio.value) {
-      audio.value = new Audio()
-      audio.value.preload = 'metadata'
-      audio.value.volume = volume.value
+      bindLifecycle()
+      // 关键改动：媒体元素必须真的挂在文档里。
+      // 游离的 new Audio() 在安卓各内核（尤其国产浏览器）里进后台会被当成
+      // 「无主媒体」直接挂起，这正是手机锁屏就停播的主因。
+      const el = document.createElement('audio')
+      el.id = 'diantai-audio'
+      el.preload = 'auto'
+      el.setAttribute('playsinline', '')
+      el.setAttribute('webkit-playsinline', '')
+      el.setAttribute('x5-playsinline', '')
+      // 不能用 display:none——部分内核对不可见媒体做降级处理，
+      // 挪到屏幕外保持 1px 可见更稳。
+      el.style.cssText =
+        'position:fixed;left:-9999px;bottom:0;width:1px;height:1px;opacity:0.01;pointer-events:none;'
+      document.body.appendChild(el)
+      audio.value = el
+      el.volume = volume.value
+
       // 不要设置 crossOrigin：绝大多数电台流不返回 Access-Control-Allow-Origin，
       // 一旦设成 'anonymous'，浏览器会直接拒绝加载该音频，表现就是「点了没反应」。
 
@@ -94,6 +191,8 @@ export const usePlayerStore = defineStore('player', () => {
         isPlaying.value = true
         isLoading.value = false
         isBuffering.value = false
+        // 播放期间申请屏幕唤醒锁，避免页面被系统判定空闲而冻结（听长节目时尤其明显）
+        void requestWakeLock()
         if ('mediaSession' in navigator) {
           try {
             navigator.mediaSession.playbackState = 'playing'
@@ -106,11 +205,14 @@ export const usePlayerStore = defineStore('player', () => {
 
       audio.value.addEventListener('pause', () => {
         isPlaying.value = false
+        releaseWakeLock()
         if ('mediaSession' in navigator) {
           try {
             navigator.mediaSession.playbackState = 'paused'
           } catch {}
         }
+        // 注意：锁屏被系统掐断也会走到这里，此时 desiredPlaying 仍为 true。
+        // 不在 pause 里清意图，留给 visibilitychange / pageshow 去补起播。
       })
 
       audio.value.addEventListener('waiting', () => {
@@ -118,15 +220,20 @@ export const usePlayerStore = defineStore('player', () => {
       })
 
       // 直播流卡住时浏览器不会触发 error，只会静默停止推进。
-      // 这里主动重载一次；带 8 秒节流，避免源本身有问题时无限重载。
+      // 带 8 秒节流，避免源本身有问题时无限重载。
       audio.value.addEventListener('stalled', () => {
         if (!audio.value || !currentStation.value) return
         const now = Date.now()
         if (now - lastStallReloadAt < 8000) return
         lastStallReloadAt = now
-        console.warn('音频加载停滞，尝试重载')
-        audio.value.load()
-        audio.value.play().catch(() => {})
+        console.warn('音频加载停滞，尝试恢复')
+        if (hasActiveHls()) {
+          // MSE 场景下调 el.load() 会把 SourceBuffer 拆掉，反而把 hls.js 弄死
+          resumeHls()
+        } else {
+          audio.value.load()
+        }
+        if (desiredPlaying) audio.value.play().catch(() => {})
       })
 
       audio.value.addEventListener('canplay', () => {
@@ -209,6 +316,7 @@ export const usePlayerStore = defineStore('player', () => {
       }
 
       currentStation.value = station
+      desiredPlaying = true
       const urls = station.allUrls || [station.url]
       const firstUrl = urls[0]
       if (!firstUrl) {
@@ -276,6 +384,7 @@ export const usePlayerStore = defineStore('player', () => {
   }
 
   const pauseStation = () => {
+    desiredPlaying = false
     if (audio.value) {
       audio.value.pause()
       if (playPromise) {
@@ -287,6 +396,7 @@ export const usePlayerStore = defineStore('player', () => {
 
   const resumeStation = async () => {
     if (audio.value && currentStation.value) {
+      desiredPlaying = true
       try {
         playPromise = audio.value.play()
         await playPromise
@@ -308,6 +418,8 @@ export const usePlayerStore = defineStore('player', () => {
   }
 
   const stopStation = () => {
+    desiredPlaying = false
+    releaseWakeLock()
     detachHls()
     if (audio.value) {
       audio.value.pause()
@@ -329,23 +441,43 @@ export const usePlayerStore = defineStore('player', () => {
   function setupMediaSession(station: RadioStation) {
     if (!('mediaSession' in navigator)) return
     try {
+      // 有封面时锁屏和通知栏会显示台标；没有也不影响播放。
+      // 缺 artwork 的部分 ROM 会把媒体通知降级，进而更容易被后台清理，能带就带上。
+      const artwork = station.favicon
+        ? [{ src: station.favicon }]
+        : []
       navigator.mediaSession.metadata = new MediaMetadata({
         title: station.name,
         artist: station.country || '国内电台',
-        album: '全球电台'
+        album: '国内电台',
+        artwork
       })
-      navigator.mediaSession.setActionHandler('play', () => {
-        resumeStation()
-      })
-      navigator.mediaSession.setActionHandler('pause', () => {
-        pauseStation()
-      })
-      navigator.mediaSession.setActionHandler('stop', () => {
-        stopStation()
-      })
-      navigator.mediaSession.playbackState = 'playing'
     } catch (e) {
-      console.warn('MediaSession 设置失败:', e)
+      console.warn('MediaSession metadata 设置失败:', e)
+    }
+
+    const bind = (action: MediaSessionAction, handler: MediaSessionActionHandler) => {
+      try {
+        navigator.mediaSession.setActionHandler(action, handler)
+      } catch {
+        /* 浏览器不认识某个动作时直接跳过，不要影响其它动作的绑定 */
+      }
+    }
+
+    bind('play', () => {
+      desiredPlaying = true
+      void resumeStation()
+    })
+    bind('pause', () => pauseStation())
+    bind('stop', () => stopStation())
+    // 直播没有进度条，但把这两个动作占住，通知栏控件不会被系统判成「不可控媒体」
+    bind('seekbackward', () => {})
+    bind('seekforward', () => {})
+
+    try {
+      navigator.mediaSession.playbackState = 'playing'
+    } catch {
+      /* 忽略 */
     }
   }
 
