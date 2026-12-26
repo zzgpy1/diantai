@@ -112,6 +112,20 @@
               <span class="text-[13px] t2 tnum">v{{ appVersion }}</span>
             </div>
             <div class="set-row">
+              <div>
+                <h3 class="set-title">检查更新</h3>
+                <p class="set-sub">{{ updateHint }}</p>
+              </div>
+              <button
+                class="btn-ghost !h-9 !px-4 !text-[12.5px]"
+                :disabled="checking"
+                @click="onCheckUpdate"
+              >
+                <ArrowPathIcon v-if="checking" class="w-[15px] h-[15px] animate-spin" />
+                {{ checking ? '检查中' : latest ? '立即更新' : '检查' }}
+              </button>
+            </div>
+            <div class="set-row">
               <span class="set-title">运行环境</span>
               <span class="text-[13px] t2">{{ deviceType }}</span>
             </div>
@@ -153,10 +167,17 @@ import {
   MoonIcon,
   SpeakerWaveIcon,
   SpeakerXMarkIcon,
-  ArrowTopRightOnSquareIcon
+  ArrowTopRightOnSquareIcon,
+  ArrowPathIcon
 } from '@heroicons/vue/24/outline'
 import pkg from '@/../package.json'
 import { platform } from '@/utils/platform'
+import {
+  checkForUpdate,
+  openDownload,
+  type ReleaseInfo
+} from '@/services/versionCheck'
+import { useToastStore } from '@/stores/toast'
 
 const { locale } = useI18n()
 const settingsStore = useSettingsStore()
@@ -167,6 +188,44 @@ const volume = ref(settingsStore.volume)
 const autoPlayNext = ref(settingsStore.autoPlayNext)
 const appVersion = pkg.version
 const currentYear = new Date().getFullYear()
+
+// ---- 检查更新 ----
+const toastStore = useToastStore()
+const checking = ref(false)
+const latest = ref<ReleaseInfo | null>(null)
+const updateHint = ref('手动检查是否有新版本')
+
+const onCheckUpdate = async () => {
+  // 已确认有新版本：这一下就是去更新
+  if (latest.value) {
+    if (platform.isDesktop() && window.electronAPI) {
+      await window.electronAPI.installUpdate()
+      return
+    }
+    await openDownload(latest.value)
+    toastStore.showInfo('已打开下载页，下载完成后覆盖安装即可')
+    return
+  }
+  checking.value = true
+  try {
+    const r = await checkForUpdate()
+    if (r.error) {
+      updateHint.value = r.error
+      toastStore.showError(r.error)
+      return
+    }
+    if (r.hasUpdate && r.latest) {
+      latest.value = r.latest
+      updateHint.value = `发现新版本 v${r.latest.version}`
+      toastStore.showInfo(`发现新版本 v${r.latest.version}`)
+    } else {
+      updateHint.value = `已是最新版本 v${r.current}`
+      toastStore.showInfo('当前已是最新版本')
+    }
+  } finally {
+    checking.value = false
+  }
+}
 
 const isDark = computed(() => settingsStore.theme === 'dark')
 

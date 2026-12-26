@@ -1,15 +1,22 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
+type Payload = { version?: string; percent?: number; message?: string }
+type Listener = (p: Payload) => void
+
+const on = (channel: string, cb: Listener) => {
+  const handler = (_e: unknown, p: Payload) => cb(p || {})
+  ipcRenderer.on(channel, handler)
+  return () => ipcRenderer.removeListener(channel, handler)
+}
+
 contextBridge.exposeInMainWorld('electronAPI', {
   installUpdate: () => ipcRenderer.invoke('install-update'),
   getVersion: () => ipcRenderer.invoke('get-version'),
-  onUpdateAvailable: (cb: () => void) => {
-    ipcRenderer.on('update-available', cb)
-    return () => ipcRenderer.removeListener('update-available', cb)
-  },
-  onUpdateDownloaded: (cb: () => void) => {
-    ipcRenderer.on('update-downloaded', cb)
-    return () => ipcRenderer.removeListener('update-downloaded', cb)
-  },
-  fetchLatestRelease: () => ipcRenderer.invoke('fetch-latest-release')  // 新增
+  openExternal: (url: string) => ipcRenderer.invoke('open-external', url),
+  onUpdateAvailable: (cb: Listener) => on('update-available', cb),
+  onUpdateDownloaded: (cb: Listener) => on('update-downloaded', cb),
+  onUpdateNotAvailable: (cb: Listener) => on('update-not-available', cb),
+  onUpdateProgress: (cb: Listener) => on('update-progress', cb),
+  onUpdateError: (cb: Listener) => on('update-error', cb),
+  fetchLatestRelease: () => ipcRenderer.invoke('fetch-latest-release')
 })
