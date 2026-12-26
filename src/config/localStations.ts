@@ -1130,6 +1130,35 @@ Yantai News,https://lhttp.qingting.fm/live/1682/64k.mp3
 Zhejiang Economic,https://lhttp.qingting.fm/live/4519/64k.mp3
 Zhejiang Ladies,https://lhttp.qingting.fm/live/4524/64k.mp3
 Zhejiang Music,https://lhttp.qingting.fm/live/4866/64k.mp3
+香港电台第一台,https://rthkradio1-live.akamaized.net/hls/live/2035313/radio1/index_64_a.m3u8,news
+香港电台第二台,https://rthkradio2-live.akamaized.net/hls/live/2040078/radio2/index_64_a.m3u8,music
+香港电台第三台,https://rthkradio3-live.akamaized.net/hls/live/2040079/radio3/index_64_a.m3u8,news
+香港电台第四台,https://rthkradio4-live.akamaized.net/hls/live/2040080/radio4/index_64_a.m3u8,music
+香港电台第五台,https://rthkradio5-live.akamaized.net/hls/live/2040081/radio5/index_64_a.m3u8,culture
+香港电台第六台,https://rthkradiocnrhk-live.akamaized.net/hls/live/2046111/radiocnrhk/index_64_a.m3u8,news
+香港电台第七台 普通话台,https://rthkradiopth-live.akamaized.net/hls/live/2040082/radiopth/index_64_a.m3u8,news
+香港电台第八台 大湾区之声,https://rthkradiocmgrgb-live.akamaized.net/hls/live/2046112/radiocmgrgb/index_64_a.m3u8,news
+香港新城电台财经台,https://1716664847.rsc.cdn77.org/1716664847/tracks-a1/mono.ts.m3u8,economy
+香港新城电台知讯台,https://1603884249.rsc.cdn77.org/1603884249/index.m3u8,news
+香港新城电台采讯台,https://1946218710.rsc.cdn77.org/1946218710/index.m3u8,traffic
+香港之声,https://satellitepull.cnr.cn/live/wxxgzs/playlist.m3u8,news
+澳门绿邨电台,https://macaofm995.com/hls1/fm995.m3u8,music
+澳门城市电台 CityFM,https://lhttp-hw.qtfm.cn/live/20500153/64k.mp3,music
+台湾中广新闻网,https://n03.rcs.revma.com/78fm9wyy2tzuv,news
+台湾中广流行网,https://n03.rcs.revma.com/aw9uqyxy2tzuv,music
+台湾中广音乐网,https://n03.rcs.revma.com/ndk05tyy2tzuv,music
+台湾飞碟联播网,https://n10.rcs.revma.com/em90w4aeewzuv,music
+台湾九八新闻台,https://n17a-eu.rcs.revma.com/pntx1639ntzuv,news
+台湾ICRT,https://n27a-eu.rcs.revma.com/nkdfurztxp3vv,music
+台湾台北电台,https://stream.ginnet.cloud/live0130lo-yfyo/_definst_/am/playlist.m3u8,talk
+台湾高雄广播电台,https://n13.rcs.revma.com/pet2dvug1bkvv,talk
+台湾高雄港都广播,https://n10.rcs.revma.com/q2m07dc59duvv,music
+台湾亚洲电台 AsiaFM,https://n13.rcs.revma.com/xpgtqc74hv8uv,music
+台湾IC之音竹科广播,https://n01a-eu.rcs.revma.com/7mnq8rt7k5zuv,talk
+台湾佳音经典音乐网,https://stream.ginnet.cloud/live0119lo-p4rb/_definst_/classic/playlist.m3u8,music
+台湾正声广播公司,https://flv.ccdntech.com/live/_definst_/mp4:vod117_Live/live1/playlist.m3u8,news
+台湾Alian原住民族广播,https://streamipcfapp.akamaized.net/live2/_definst_/fm963/playlist.m3u8,culture
+台湾世新广播电台,https://stream.ginnet.cloud/live0115lo-89xv/_definst_/fm881/playlist.m3u8,talk
 `
 
 /**

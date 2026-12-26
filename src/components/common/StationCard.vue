@@ -121,7 +121,32 @@ const TAG_LABELS: Record<string, string> = {
   life: '生活',
   countryside: '乡村',
   education: '教育',
-  ethnic: '民族'
+  ethnic: '民族',
+  talk: '谈话',
+  film: '影视',
+  tv: '电视',
+  opera: '戏曲',
+  entertainment: '综艺',
+  information: '资讯',
+  'full service': '综合',
+  children: '少儿',
+  kids: '少儿',
+  olympics: '体育',
+  religion: '宗教',
+  oldies: '怀旧',
+  pop: '流行',
+  classic: '古典',
+  classical: '古典',
+  jazz: '爵士',
+  rock: '摇滚',
+  folk: '民歌',
+  local: '地方',
+  public: '公共',
+  weather: '天气',
+  business: '财经',
+  finance: '财经',
+  comedy: '娱乐',
+  newsTalk: '谈话'
 }
 
 const meta = computed(() => {

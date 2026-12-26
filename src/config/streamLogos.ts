@@ -151,4 +151,27 @@ export const streamLogos: Record<string, string> = {
   'http://stream3.huaihai.tv/aac_gbfm103/playlist.m3u8': 'http://pic.qingting.fm/2024/0315/20240315020104.jpeg',  // 徐州交通广播 FM103.3
   'http://stream3.huaihai.tv/aac_gbFM916/playlist.m3u8': 'http://pic.qingting.fm/2023/0415/20230415115800.png',  // 徐州经济生活广播 FM91.6
   'http://stream3.huaihai.tv/aac_gbfm105/playlist.m3u8': 'http://pic.qtfm.cn/2014/0529/20140529013145376.jpg!200',  // 徐州电台 FM105
+  'https://rthkradio1-live.akamaized.net/hls/live/2035313/radio1/index_64_a.m3u8': 'https://images.weserv.nl/?url=webstatic.rthk.hk/img/radio_icon/Player_Logo/R1_cNam_01.svg&w=128&output=png',  // 香港电台第一台
+  'https://rthkradio2-live.akamaized.net/hls/live/2040078/radio2/index_64_a.m3u8': 'https://images.weserv.nl/?url=webstatic.rthk.hk/img/radio_icon/Player_Logo/R2_cNam_01.svg&w=128&output=png',  // 香港电台第二台
+  'https://rthkradio3-live.akamaized.net/hls/live/2040079/radio3/index_64_a.m3u8': 'https://images.weserv.nl/?url=webstatic.rthk.hk/img/radio_icon/Player_Logo/R3_cNam_01.svg&w=128&output=png',  // 香港电台第三台
+  'https://rthkradio4-live.akamaized.net/hls/live/2040080/radio4/index_64_a.m3u8': 'https://images.weserv.nl/?url=webstatic.rthk.hk/img/radio_icon/Player_Logo/R4_cNam_01.svg&w=128&output=png',  // 香港电台第四台
+  'https://rthkradio5-live.akamaized.net/hls/live/2040081/radio5/index_64_a.m3u8': 'https://images.weserv.nl/?url=webstatic.rthk.hk/img/radio_icon/Player_Logo/R5_cNam_01.svg&w=128&output=png',  // 香港电台第五台
+  'https://rthkradiocnrhk-live.akamaized.net/hls/live/2046111/radiocnrhk/index_64_a.m3u8': 'https://ytmedia.radio.cn/CCYT/202306/12/18/1E202306121836.jpg',  // 香港电台第六台
+  'https://rthkradiopth-live.akamaized.net/hls/live/2040082/radiopth/index_64_a.m3u8': 'https://sao.fm/wp-content/uploads/20220923022632737.jpg',  // 香港电台第七台
+  'https://rthkradiocmgrgb-live.akamaized.net/hls/live/2046112/radiocmgrgb/index_64_a.m3u8': 'https://ytmedia.radio.cn/CCYT/202306/12/18/zmco8RqfK6wcZu7BZCv2023061218737.jpg',  // 香港电台第八台
+  'https://1716664847.rsc.cdn77.org/1716664847/tracks-a1/mono.ts.m3u8': 'https://sao.fm/wp-content/uploads/20220401142443934-150x150.jpeg',  // 香港新城财经台
+  'https://1603884249.rsc.cdn77.org/1603884249/index.m3u8': 'https://sao.fm/wp-content/uploads/20220401142443934-150x150.jpeg',  // 香港新城知讯台
+  'https://1946218710.rsc.cdn77.org/1946218710/index.m3u8': 'https://sao.fm/wp-content/uploads/20220401142443934-150x150.jpeg',  // 香港新城采讯台
+  'https://macaofm995.com/hls1/fm995.m3u8': 'https://images.weserv.nl/?url=mfm995.com/wp-content/uploads/2022/09/cropped-icon20220930_1.png&w=128&output=png',  // 澳门绿邨电台
+  'https://n03.rcs.revma.com/78fm9wyy2tzuv': 'https://www.bcc.com.tw/images/lg1.jpg',  // 台湾中广新闻网
+  'https://n03.rcs.revma.com/aw9uqyxy2tzuv': 'https://www.bcc.com.tw/images/lg2.jpg',  // 台湾中广流行网
+  'https://n03.rcs.revma.com/ndk05tyy2tzuv': 'https://www.bcc.com.tw/images/lg3.jpg',  // 台湾中广音乐网
+  'https://n10.rcs.revma.com/em90w4aeewzuv': 'https://images.myradio.com.tw/images/A0501.jpg',  // 台湾飞碟联播网
+  'https://n17a-eu.rcs.revma.com/pntx1639ntzuv': 'https://zuiai.tv/zb_users/upload/2023/9/2023091347046997.jpg',  // 台湾九八新闻台
+  'https://n27a-eu.rcs.revma.com/nkdfurztxp3vv': 'https://cdn-radiotime-logos.tunein.com/s7198q.png',  // 台湾ICRT
+  'https://n13.rcs.revma.com/pet2dvug1bkvv': 'https://cdn.radoxo.com/images/taiwan/fm-94-3.webp',  // 台湾高雄广播电台
+  'https://n10.rcs.revma.com/q2m07dc59duvv': 'https://cdn.radoxo.com/images/taiwan/best-98-3.webp',  // 台湾高雄港都广播
+  'https://n13.rcs.revma.com/xpgtqc74hv8uv': 'https://www.asiafm.com.tw/wp-content/uploads/2021/07/asia_logo1.gif',  // 台湾亚洲电台
+  'https://flv.ccdntech.com/live/_definst_/mp4:vod117_Live/live1/playlist.m3u8': 'https://www.csbc.com.tw/wp-content/uploads/2019/12/cropped-6044e1b77e91b4fe89b435-2-180x180.png',  // 台湾正声广播
+  'https://streamipcfapp.akamaized.net/live2/_definst_/fm963/playlist.m3u8': 'https://cdn.radoxo.com/images/taiwan/alian-963.webp',  // 台湾Alian原住民族广播
 }
