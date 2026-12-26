@@ -2,8 +2,8 @@ import { platform } from './platform'
 
 export type ProbeStatus = 'ok' | 'dead'
 
-// 10 秒：慢源首包能到 10 秒以上，卡太死会把能播的源误判成死的
-const PROBE_TIMEOUT = 10000
+// 12 秒：慢源（如澳门 CityFM 走 qtfm 节点）首包常超过 10 秒，卡太死会把能播的源误判成死的
+const PROBE_TIMEOUT = 12000
 const PROBE_CONCURRENCY = 6
 const PROBE_LIMIT = 120
 // 分批判定的粒度：一批全死时当误判处理
