@@ -318,7 +318,8 @@ export const usePlayerStore = defineStore('player', () => {
 
   // 直播流「连上了但缓冲还没攒够」时直接 play()，浏览器会立刻进入 waiting，
   // 表现就是播一秒停三秒。先等 canplay / 有可用缓冲再起播，一次喂饱。
-  const waitForReady = (el: HTMLAudioElement, timeout = 6000): Promise<void> =>
+  // 超时从 6s 收到 3.2s：直连流绝大多数 1~2 秒就能出声，等太久只会让换台显得很慢。
+  const waitForReady = (el: HTMLAudioElement, timeout = 3200): Promise<void> =>
     new Promise<void>(resolve => {
       if (el.readyState >= 3) return resolve()
       let done = false

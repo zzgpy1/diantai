@@ -37,17 +37,26 @@ export function attachHls(audioEl: HTMLAudioElement, url: string, hooks: HlsHook
   detachHls()
 
   const hls = new Hls({
-    // 境外台链路远，缓冲必须留厚一点。
-    // 之前压到 12 秒是为了国内台起播快，结果国外台一抖就见底、听几秒停几秒。
-    maxBufferLength: 30,
-    maxMaxBufferLength: 90,
-    liveSyncDurationCount: 3,
-    manifestLoadingTimeOut: 15000,
-    manifestLoadingMaxRetry: 3,
-    fragLoadingTimeOut: 20000,
-    fragLoadingMaxRetry: 4,
+    // 起播速度与抗抖动的平衡点：
+    // liveSyncDurationCount 决定「离直播边缘几个分片开始播」——之前设 3，每片 6~10 秒，
+    // 换台就得先下满 3 片才出声，这就是「点台等半天」。降到 2 明显更快，同时仍留一片余量。
+    liveSyncDurationCount: 2,
+    maxLiveSyncPlaybackRate: 1.5,
+    maxBufferLength: 20,
+    maxMaxBufferLength: 60,
+    manifestLoadingTimeOut: 10000,
+    manifestLoadingMaxRetry: 4,
+    fragLoadingTimeOut: 15000,
+    fragLoadingMaxRetry: 6,
     enableWorker: true,
     lowLatencyMode: false,
+    // 先按 1Mbps 估带宽直接选个像样的码率起播，
+    // 不要一上来先跑带宽测试、再从最低码率慢慢爬（那是第二次「等半天」的来源）
+    abrEwmaDefaultEstimate: 1000000,
+    testBandwidth: false,
+    startFragPrefetch: true,
+    maxStarvationDelay: 4,
+    maxLoadingDelay: 4,
     // 手机后台/锁屏时内存吃紧，MSE 的 SourceBuffer 会被系统回收导致静默停播。
     // 关掉回看缓冲、限制总缓冲体积，能明显少掉这类「锁屏一会儿就没声」的情况。
     backBufferLength: 0,

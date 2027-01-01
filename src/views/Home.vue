@@ -153,6 +153,12 @@
               <p class="text-[12px] t3 mt-[1px] tnum">
                 {{ listCount }}{{ isGlobalOverview ? ' 个国家和地区' : ' 个电台' }}
                 <span v-if="countryLoadingNow && currentCountry" class="opacity-70"> · 正在加载该国全部台…</span>
+                <span
+                  v-else-if="currentCategory && radioStore.allCountriesLoading"
+                  class="opacity-70"
+                >
+                  · 正在补全全球台 {{ radioStore.countriesDone }}/{{ radioStore.countriesTotal }}
+                </span>
               </p>
             </div>
             <button class="refresh" :disabled="anyRefreshing" @click="refreshCurrent">
@@ -443,10 +449,17 @@ const stationsOfCountry = (code: string): RadioStation[] => {
   return chinaStations.value.filter(s => s.countrycode === code)
 }
 
+/** 分类列表：全球模式用「全部分片合并后的结果」，国内用官方分类接口结果 */
+const activeCategoryList = computed<RadioStation[]>(() => {
+  if (!currentCategory.value) return []
+  if (radioStore.appMode === 'global') return radioStore.categoryGlobalStations
+  return categoryStations.value
+})
+
 const currentList = computed<RadioStation[]>(() => {
   const base = currentCountry.value ? stationsOfCountry(currentCountry.value) : chinaStations.value
   const raw = currentCategory.value
-    ? categoryStations.value
+    ? activeCategoryList.value
     : currentProvince.value
       ? provinceStations.value
       : base
@@ -461,7 +474,7 @@ const currentList = computed<RadioStation[]>(() => {
 const hiddenInList = computed<RadioStation[]>(() => {
   const base = currentCountry.value ? stationsOfCountry(currentCountry.value) : chinaStations.value
   const raw = currentCategory.value
-    ? categoryStations.value
+    ? activeCategoryList.value
     : currentProvince.value
       ? provinceStations.value
       : base
@@ -597,6 +610,11 @@ const selectCategory = async (tag: string) => {
     return
   }
   await radioStore.loadCategoryStations(tag)
+  // 全球模式下先用手上的精选 + 已加载国家出结果，再把其余国家分片在后台拉全，
+  // 拉到一个补一批，列表自己会变长（不用用户手动刷新）
+  if (radioStore.appMode === 'global') {
+    void radioStore.prefetchAllCountries()
+  }
 }
 
 const selectProvince = async (prov: string) => {

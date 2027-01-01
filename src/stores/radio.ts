@@ -223,14 +223,106 @@ export const useRadioStore = defineStore('radio', () => {
     setTimeout(() => void probeList(list), delay)
   }
 
-  // 本地源按标签过滤（含失效过滤）
+  // 本地源按标签过滤
+  // 国内清单的 tags 是中文（音乐 / 新闻 / 谈话…），境外源的 tags 是英文（music / news / talk…），
+  // 只做 includes 的话在全球模式下点「音乐」永远只能筛到国内台，所以这里补一层中英映射。
+  const TAG_ALIASES: Record<string, string[]> = {
+    音乐: ['music', 'pop', 'rock', 'jazz', 'classical', 'dance', 'electronic', 'hip hop', 'hip-hop', 'blues', 'folk', 'country music', 'soul', 'reggae', 'metal', 'oldies', 'alternative', 'world music', 'easy listening', 'lounge', 'hits', 'top 40'],
+    新闻: ['news', 'current affairs', 'information', 'info radio'],
+    谈话: ['talk', 'talk show', 'talk radio', 'phone-in', 'phone in', 'chat'],
+    体育: ['sport', 'sports', 'football', 'soccer', 'basketball'],
+    文艺: ['culture', 'cultural', 'art', 'arts', 'literature', 'theatre', 'theater', 'poetry'],
+    经济: ['business', 'finance', 'financial', 'economy', 'economics', 'stock', 'market'],
+    交通: ['traffic', 'travel', 'transport', 'road'],
+    故事: ['story', 'stories', 'drama', 'audiobook', 'audio book', 'comedy', 'books', 'kids', 'children'],
+    生活: ['lifestyle', 'life', 'health', 'food', 'cooking', 'family', 'home'],
+    乡村: ['rural', 'countryside', 'farm', 'agriculture'],
+    教育: ['education', 'educational', 'university', 'college', 'school', 'science', 'lecture'],
+    民族: ['ethnic', 'traditional', 'regional', 'local', 'world']
+  }
+
+  const tagMatches = (s: RadioStation, tag: string): boolean => {
+    if (!tag) return true
+    const hay = `${s.tags || ''} ${s.name || ''} ${(s as any).category || ''}`.toLowerCase()
+    if (hay.includes(tag.toLowerCase())) return true
+    const aliases = TAG_ALIASES[tag] || []
+    return aliases.some(a => hay.includes(a))
+  }
+
   const filterLocalByTag = (tag: string): RadioStation[] => {
     const invalidUUIDs = getInvalidUUIDs()
     return sourceStations.value
       .filter(s => !invalidUUIDs.has(s.stationuuid))
       .filter(playableInEnv)
-      .filter(s => (s.tags || '').includes(tag))
+      .filter(s => tagMatches(s, tag))
       .map(s => ({ ...s, allUrls: [s.url] }))
+  }
+
+  // ---------- 全球分类：把所有已拉到的国家分片也算进来 ----------
+  // 只筛首屏精选的话，「全球 + 音乐」出来还是那几百个台；
+  // 这里把 countryCache 里的分片全并进来，配合 prefetchAllCountries 边拉边补。
+  const allCountryStations = computed<RadioStation[]>(() => {
+    const seen = new Set<string>()
+    const out: RadioStation[] = []
+    for (const list of Object.values(countryCache.value)) {
+      for (const s of list) {
+        const key = s.stationuuid || s.url
+        if (!key || seen.has(key)) continue
+        seen.add(key)
+        out.push(s)
+      }
+    }
+    return out
+  })
+
+  const categoryGlobalStations = computed<RadioStation[]>(() => {
+    const tag = currentCategory.value
+    if (appMode.value !== 'global' || !tag) return []
+    const seen = new Set<string>()
+    const out: RadioStation[] = []
+    const pool = [...sourceStations.value, ...allCountryStations.value]
+    for (const s of pool) {
+      const key = s.stationuuid || s.url
+      if (!key || seen.has(key)) continue
+      if (!playableInEnv(s)) continue
+      if (!tagMatches(s, tag)) continue
+      seen.add(key)
+      out.push({ ...s, allUrls: [s.url] })
+    }
+    return out
+  })
+
+  // 全量分片预取：并发有限，已缓存的直接跳过；用户切到「全球 + 某分类」时才触发
+  const allCountriesLoading = ref(false)
+  const countriesDone = ref(0)
+  const countriesTotal = ref(0)
+  const prefetchAllCountries = async (concurrency = 6) => {
+    if (allCountriesLoading.value) return
+    const codes = Array.from(
+      new Set(
+        globalStations
+          .map(s => (s.countrycode || '').toUpperCase())
+          .filter(Boolean)
+      )
+    )
+    const todo = codes.filter(c => !countryCache.value[c])
+    if (todo.length === 0) return
+    allCountriesLoading.value = true
+    countriesTotal.value = todo.length
+    countriesDone.value = 0
+    let cursor = 0
+    try {
+      const worker = async () => {
+        while (cursor < todo.length) {
+          const code = todo[cursor++]
+          await loadCountryStations(code)
+          countriesDone.value++
+        }
+      }
+      await Promise.all(Array.from({ length: Math.min(concurrency, todo.length) }, worker))
+    } finally {
+      allCountriesLoading.value = false
+    }
   }
 
   // ---------- 核心数据加载 ----------
@@ -548,6 +640,13 @@ export const useRadioStore = defineStore('radio', () => {
     countryLoading,
     loadCountryStations,
     warmupCountries,
+    // 全球分类（含已加载的全部分片）
+    categoryGlobalStations,
+    allCountryStations,
+    prefetchAllCountries,
+    allCountriesLoading: computed(() => allCountriesLoading.value),
+    countriesDone: computed(() => countriesDone.value),
+    countriesTotal: computed(() => countriesTotal.value),
     filteredStations,
     searchStations,
     loadTopStations,

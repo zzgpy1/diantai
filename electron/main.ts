@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, shell, net } from 'electron'
 import * as path from 'path'
 import * as url from 'url'
 import * as fs from 'fs'
@@ -84,98 +84,108 @@ function getJSON(target: string, timeoutMs = 12000): Promise<any> {
   })
 }
 
-/** 下载一个文件到 dest，边下边回报百分比；成功（拿到足够字节）返回 true */
+/**
+ * 下载一个文件到 dest，边下边回报百分比；成功（拿到足够字节）返回 true。
+ * 用 Electron 的 net 模块而不是 Node 的 https：
+ * Node 的 https 不认系统代理，用户开着代理也照样直连 GitHub，慢得离谱；
+ * net 走 Chromium 网络栈，系统/客户端代理设置自动生效。
+ */
 function downloadOnce(
   target: string,
   dest: string,
-  onProgress: (pct: number) => void,
-  redirectLeft = 5
+  onProgress: (pct: number) => void
 ): Promise<boolean> {
   return new Promise((resolve) => {
     let settled = false
+    let got = 0
+    let ws: fs.WriteStream | null = null
     const finish = (ok: boolean) => {
       if (settled) return
       settled = true
+      clearInterval(watchdog)
       resolve(ok)
     }
-    let mod: typeof https | typeof http
-    try {
-      mod = new URL(target).protocol === 'https:' ? https : http
-    } catch {
-      finish(false)
-      return
-    }
-    const req = mod.get(
-      target,
-      { headers: { 'User-Agent': UA, Accept: '*/*' } },
-      (res) => {
-        const code = res.statusCode || 0
-        if (
-          [301, 302, 303, 307, 308].includes(code) &&
-          res.headers.location &&
-          redirectLeft > 0
-        ) {
-          res.resume()
-          const next = res.headers.location.startsWith('http')
-            ? res.headers.location
-            : new URL(res.headers.location, target).toString()
-          downloadOnce(next, dest, onProgress, redirectLeft - 1).then(finish)
-          return
-        }
-        if (code !== 200 && code !== 206) {
-          console.warn(`[更新] 下载 ${target} 返回 ${code}`)
-          res.resume()
-          finish(false)
-          return
-        }
-        const total = Number(res.headers['content-length'] || 0)
-        let got = 0
-        let lastTick = Date.now()
-        const ws = fs.createWriteStream(dest)
-        const abort = (why: string) => {
-          console.warn(`[更新] 下载中断: ${why}`)
-          res.destroy()
-          ws.destroy()
-          try {
-            fs.unlinkSync(dest)
-          } catch {
-            /* ignore */
-          }
-          finish(false)
-        }
-        res.on('data', (chunk: Buffer) => {
-          got += chunk.length
-          lastTick = Date.now()
-          if (total) onProgress(Math.min(99, Math.round((got * 100) / total)))
-        })
-        res.on('error', (e) => abort(e.message))
-        ws.on('error', (e) => abort(e.message))
-        ws.on('finish', () => {
-          ws.close(() => {
-            // 完整下载且体积正常才算成功（安装包至少几 MB）
-            finish(got > 1024 * 1024)
-          })
-        })
-        res.pipe(ws)
-        // 30 秒没新数据就当这个通道坏了，换下一个
-        const watchdog = setInterval(() => {
-          if (Date.now() - lastTick > 30000) {
-            clearInterval(watchdog)
-            abort('30 秒无数据')
-          }
-          if (settled) clearInterval(watchdog)
-        }, 3000)
+    const cleanupFile = () => {
+      try {
+        ws?.destroy()
+      } catch {
+        /* ignore */
       }
-    )
-    req.setTimeout(20000, () => {
-      console.warn(`[更新] 连接超时 ${target}`)
-      req.destroy()
+      try {
+        if (fs.existsSync(dest)) fs.unlinkSync(dest)
+      } catch {
+        /* ignore */
+      }
+    }
+
+    let lastTick = Date.now()
+    const watchdog = setInterval(() => {
+      if (settled) return
+      if (Date.now() - lastTick > 25000) {
+        console.warn('[更新] 25 秒无数据，放弃该通道')
+        try {
+          req.abort()
+        } catch {
+          /* ignore */
+        }
+        cleanupFile()
+        finish(false)
+      }
+    }, 3000)
+
+    const req = net.request({ url: target, method: 'GET', redirect: 'follow' })
+    req.setHeader('User-Agent', UA)
+    req.setHeader('Accept', '*/*')
+
+    req.on('response', (res) => {
+      const code = res.statusCode || 0
+      if (code !== 200 && code !== 206) {
+        console.warn(`[更新] 下载 ${target} 返回 ${code}`)
+        res.on('data', () => {
+          /* 丢弃 */
+        })
+        res.on('end', () => finish(false))
+        return
+      }
+      const total = Number(res.headers['content-length'] || 0)
+      console.log(
+        `[更新] 开始下载 ${(total / 1048576).toFixed(1)}MB ← ${target.slice(0, 80)}`
+      )
+      ws = fs.createWriteStream(dest)
+      res.on('data', (chunk: Buffer) => {
+        got += chunk.length
+        lastTick = Date.now()
+        if (total) onProgress(Math.min(99, Math.round((got * 100) / total)))
+        ws?.write(chunk)
+      })
+      res.on('end', () => {
+        lastTick = Date.now()
+        ws?.end()
+        ws?.on('close', () => {
+          // 完整下载且体积正常才算成功（安装包至少几 MB）
+          const ok = got > 1024 * 1024
+          if (!ok) cleanupFile()
+          finish(ok)
+        })
+      })
+      res.on('error', (e: Error) => {
+        console.warn('[更新] 响应出错:', e?.message)
+        cleanupFile()
+        finish(false)
+      })
+    })
+
+    req.on('error', (e: Error) => {
+      console.warn(`[更新] 请求失败 ${target.slice(0, 60)}: ${e?.message}`)
+      cleanupFile()
       finish(false)
     })
-    req.on('error', (e) => {
-      console.warn(`[更新] 请求失败 ${target}: ${e.message}`)
+    req.on('abort', () => {
+      cleanupFile()
       finish(false)
     })
+
+    req.end()
   })
 }
 
@@ -184,8 +194,13 @@ async function downloadFromMirrors(urls: string[], fileName: string): Promise<st
   if (!Array.isArray(urls) || !urls.length) return null
   const safeName = path.basename(fileName || 'update.exe').replace(/[\\/:*?"<>|]/g, '_')
   const dest = path.join(app.getPath('temp'), safeName)
+  try {
+    if (fs.existsSync(dest)) fs.unlinkSync(dest)
+  } catch {
+    /* ignore */
+  }
   for (const target of urls) {
-    console.log('[更新] 尝试下载通道:', target)
+    console.log('[更新] 尝试下载通道:', target.slice(0, 90))
     try {
       const ok = await downloadOnce(target, dest, (pct) => {
         mainWindow?.webContents.send('update-progress', { percent: pct })

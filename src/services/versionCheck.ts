@@ -21,23 +21,27 @@ const API_URLS = [GH_API, MIRROR_API]
 /**
  * Release 资产下载的中转前缀（顺序即优先级）。
  * GitHub 直链在国内常常连不上，走这些中转就不用开代理。
- * 留空字符串 = 直连，放在最后兜底。
  */
 export const GH_MIRRORS = [
   'https://gh-proxy.com/',
   'https://ghproxy.net/',
-  'https://gh-proxy.19860519.xyz/',
-  ''
+  'https://gh-proxy.19860519.xyz/'
 ]
 
-/** 把一个 GitHub 直链展开成「各中转 + 直连」的候选列表（去重，保持顺序） */
-export const mirrorUrls = (raw?: string): string[] => {
+/**
+ * 把一个 GitHub 直链展开成「各中转 + 直连」的候选列表（去重，保持顺序）。
+ * directFirst=true 时直连排第一：桌面端走 Chromium 网络栈，用户开着代理时直连最快，
+ * 公共中转反而限速；安卓端的原生下载不走系统代理，所以默认先走中转。
+ */
+export const mirrorUrls = (raw?: string, directFirst = false): string[] => {
   if (!raw) return []
   const out: string[] = []
-  for (const prefix of GH_MIRRORS) {
-    const u = prefix ? `${prefix}${raw}` : raw
-    if (!out.includes(u)) out.push(u)
+  const push = (u: string) => {
+    if (u && !out.includes(u)) out.push(u)
   }
+  if (directFirst) push(raw)
+  for (const prefix of GH_MIRRORS) push(`${prefix}${raw}`)
+  if (!directFirst) push(raw)
   return out
 }
 

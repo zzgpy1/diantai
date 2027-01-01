@@ -90,7 +90,7 @@ const runDesktop = async (info: ReleaseInfo): Promise<boolean> => {
     set({ phase: 'error', message: '当前客户端不支持应用内更新，请到 Release 页手动下载' })
     return false
   }
-  const urls = mirrorUrls(info.exeUrl)
+  const urls = mirrorUrls(info.exeUrl, true)
   if (!urls.length) {
     set({ phase: 'error', message: '这个版本没有 Windows 安装包' })
     return false
