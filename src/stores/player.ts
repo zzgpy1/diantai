@@ -317,7 +317,88 @@ export const usePlayerStore = defineStore('player', () => {
           }
         }
       })
+
+      // 播放心跳在主 audio 元素建好之后常驻，负责揪出「静默断流」
+      startHeartbeat()
     }
+  }
+
+  // 播放心跳：直播直链中途断流时，浏览器往往一个事件都不发——
+  // paused 仍为 false、currentTime 卡住、readyState 掉回 0，既不报错也不再推进。
+  // 只靠 waiting / stalled 就会永远静默（用户听到的就是「放着放着没声了」）。
+  // 这里主动盯 currentTime：连续 8 秒不动就原地重连，连续两次救不回来就换备用源。
+  const HEARTBEAT_TICK_MS = 2000
+  const HEARTBEAT_STUCK_TICKS = 4
+  const HEARTBEAT_MAX_RESUME = 2
+
+  let heartbeatTimer: ReturnType<typeof setInterval> | null = null
+  let heartbeatCt = -1
+  let heartbeatStation = ''
+  let heartbeatStuck = 0
+  let heartbeatResume = 0
+
+  const stopHeartbeat = (): void => {
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer)
+      heartbeatTimer = null
+    }
+    heartbeatCt = -1
+    heartbeatStuck = 0
+    heartbeatResume = 0
+    heartbeatStation = ''
+  }
+
+  const startHeartbeat = (): void => {
+    stopHeartbeat()
+    heartbeatTimer = setInterval(() => {
+      const el = audio.value
+      const station = currentStation.value
+      // 没台、手动暂停时不管
+      if (!el || !station || !desiredPlaying || el.paused) {
+        heartbeatCt = -1
+        heartbeatStuck = 0
+        return
+      }
+      // 换台了，重新开始计数，别拿上一个台的时间戳比
+      if (station.stationuuid !== heartbeatStation) {
+        heartbeatStation = station.stationuuid
+        heartbeatCt = -1
+        heartbeatStuck = 0
+        heartbeatResume = 0
+        return
+      }
+      const ct = el.currentTime
+      if (heartbeatCt < 0 || ct > heartbeatCt + 0.05) {
+        heartbeatCt = ct
+        heartbeatStuck = 0
+        heartbeatResume = 0
+        return
+      }
+      heartbeatCt = ct
+      heartbeatStuck++
+      // 已攒到可播数据（rs>=3）却仍不推进，多半是解码/输出卡住，给 12 秒观察；
+      // 连数据都没有（rs<=2）就是断了，8 秒就救
+      const need = el.readyState >= 3 ? HEARTBEAT_STUCK_TICKS + 2 : HEARTBEAT_STUCK_TICKS
+      if (heartbeatStuck < need) return
+      heartbeatStuck = 0
+      if (heartbeatResume >= HEARTBEAT_MAX_RESUME) {
+        heartbeatResume = 0
+        console.warn('连续重连仍无声，切换备用源')
+        switchToNextSourceOrFail(station)
+        return
+      }
+      heartbeatResume++
+      console.warn(
+        `播放停滞 ${(HEARTBEAT_TICK_MS * HEARTBEAT_STUCK_TICKS) / 1000}s，第 ${heartbeatResume} 次原地重连`
+      )
+      if (hasActiveHls()) {
+        resumeHls()
+        el.play().catch(() => {})
+        return
+      }
+      el.load()
+      el.play().catch(() => {})
+    }, HEARTBEAT_TICK_MS)
   }
 
   // 直播流「连上了但缓冲还没攒够」时直接 play()，浏览器会立刻进入 waiting，
