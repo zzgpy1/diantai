@@ -146,7 +146,7 @@
               </span>
             </a>
             <div class="set-row">
-              <span class="text-[12px] t3">© {{ currentYear }} 国内电台 · 仅用于个人收听</span>
+              <span class="text-[12px] t3">© {{ currentYear }} 全球电台 · 仅用于个人收听</span>
             </div>
           </div>
         </div>

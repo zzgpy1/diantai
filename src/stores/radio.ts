@@ -4,6 +4,7 @@ import { radioAPI } from '@/services/radioApi'
 import type { RadioStation, Country, Language, Tag } from '@/types/radio'
 import { useToastStore } from './toast'
 import { localStations } from '@/config/localStations'
+import { globalStations } from '@/config/globalStations'
 import { probeStationUrls, probeInBatches, probeConfig, type ProbeStatus } from '@/utils/audioProbe'
 import { useHealthStore } from './health'
 
@@ -62,7 +63,86 @@ export const useRadioStore = defineStore('radio', () => {
   const isLoading = ref(false)
   const error = ref<string | null>(null)
   const searchQuery = ref('')
-  const selectedCountry = ref('CN')
+
+  // ---------- 中国 / 全球 双模式 ----------
+  // cn：只看国内（含港澳台），沿用原有的国内实测清单
+  // global：国内 + 境外实测可播台（globalStations.ts）
+  const APP_MODE_KEY = 'diantai_app_mode'
+  const appMode = ref<'cn' | 'global'>(
+    (() => {
+      try {
+        return localStorage.getItem(APP_MODE_KEY) === 'global' ? 'global' : 'cn'
+      } catch {
+        return 'cn'
+      }
+    })()
+  )
+  const setAppMode = (m: 'cn' | 'global') => {
+    appMode.value = m
+    try {
+      localStorage.setItem(APP_MODE_KEY, m)
+    } catch {
+      /* 隐私模式下 localStorage 不可用，忽略 */
+    }
+  }
+
+  // ---------- 境外分片按需加载 ----------
+  // globalStations 里只放「每国精选若干台」用于首屏秒开；
+  // 某国全部台单独存成静态 JSON（dist/data/g/<国家码>.json），点哪个国家拉哪个，
+  // 首屏包体与全球数据总量解耦，不影响启动和播放。
+  const countryCache = ref<Record<string, RadioStation[]>>({})
+  const countryLoading = ref<Record<string, boolean>>({})
+
+  const loadCountryStations = async (code: string): Promise<RadioStation[]> => {
+    if (!code) return []
+    const hit = countryCache.value[code]
+    if (hit) return hit
+    if (countryLoading.value[code]) return []
+    countryLoading.value = { ...countryLoading.value, [code]: true }
+    try {
+      const base = import.meta.env.BASE_URL || '/'
+      const res = await fetch(`${base}data/g/${code.toLowerCase()}.json`)
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const list = (await res.json()) as RadioStation[]
+      countryCache.value = { ...countryCache.value, [code]: list }
+      return list
+    } catch {
+      // 分片缺失不算错误，回落成精选里的那几台
+      countryCache.value = { ...countryCache.value, [code]: [] }
+      return []
+    } finally {
+      countryLoading.value = { ...countryLoading.value, [code]: false }
+    }
+  }
+
+  // 后台预热：空闲时按台数从多到少慢慢拉几个热门国家，用户点开时已经在本地
+  const warmupCountries = (codes: string[], batch = 2) => {
+    const run = (idx: number) => {
+      if (idx >= codes.length) return
+      const next = () => {
+        const idle = (window as any).requestIdleCallback
+        if (idle) idle(() => run(idx + batch))
+        else setTimeout(() => run(idx + batch), 3000)
+      }
+      Promise.all(codes.slice(idx, idx + batch).map(c => loadCountryStations(c))).finally(next)
+    }
+    run(0)
+  }
+
+  // 当前模式的完整源清单：中国模式只含国内台，全球模式 = 国内 + 境外（按 URL 去重）
+  const sourceStations = computed<RadioStation[]>(() => {
+    if (appMode.value !== 'global') return localStations
+    const seen = new Set(localStations.map(s => s.url))
+    return [...localStations, ...globalStations.filter(s => !seen.has(s.url))]
+  })
+
+  // https 页面里浏览器会拦截 http 流（Mixed Content），这类台在网页端直接隐藏；
+  // 桌面端与安卓客户端不受此限制，照常显示可播
+  const isHttpsPage = typeof window !== 'undefined' && window.location.protocol === 'https:'
+  const playableInEnv = (s: RadioStation): boolean =>
+    !isHttpsPage || /^https:\/\//i.test(s.url_resolved || s.url || '')
+
+  const selectedCountry = ref(appMode.value === 'cn' ? 'CN' : '')
   const selectedLanguage = ref('')
   const selectedTag = ref('')
   const currentCategory = ref<string>('')
@@ -146,9 +226,10 @@ export const useRadioStore = defineStore('radio', () => {
   // 本地源按标签过滤（含失效过滤）
   const filterLocalByTag = (tag: string): RadioStation[] => {
     const invalidUUIDs = getInvalidUUIDs()
-    return localStations
+    return sourceStations.value
       .filter(s => !invalidUUIDs.has(s.stationuuid))
-      .filter(s => s.tags.includes(tag))
+      .filter(playableInEnv)
+      .filter(s => (s.tags || '').includes(tag))
       .map(s => ({ ...s, allUrls: [s.url] }))
   }
 
@@ -157,8 +238,8 @@ export const useRadioStore = defineStore('radio', () => {
   const isGeneratedLogo = (f?: string) => !f || f.startsWith('data:image/svg')
 
   // 本地源直接出列表：不等任何网络请求，保证首屏秒开
-  const buildLocalList = (list: RadioStation[] = localStations): RadioStation[] =>
-    list.map(s => ({ ...s, allUrls: [s.url] }))
+  const buildLocalList = (list: RadioStation[] = sourceStations.value): RadioStation[] =>
+    list.filter(playableInEnv).map(s => ({ ...s, allUrls: [s.url] }))
 
   // 后台用 API 补台标/标签：只补字段，不新增台、不改地址
   // 境外 API 在国内经常超时，补不上也绝不影响列表可用
@@ -190,7 +271,14 @@ export const useRadioStore = defineStore('radio', () => {
     if (!showHidden.value && hidden.size > 0) {
       filtered = filtered.filter(s => !hidden.has(s.stationuuid))
     }
-    filtered = filtered.filter(s => s.countrycode === 'CN' || s.country.toLowerCase().includes('china'))
+    // 中国模式只留国内（含港澳台）；全球模式不做国家级过滤
+    if (appMode.value === 'cn') {
+      filtered = filtered.filter(
+        s => s.countrycode === 'CN' || (s.country || '').toLowerCase().includes('china')
+      )
+    }
+    // 网页端（https）播不了 http 流，直接不列出，避免「搜出来点不动」
+    filtered = filtered.filter(playableInEnv)
     if (searchQuery.value) {
       const q = searchQuery.value.toLowerCase().trim()
       filtered = filtered.filter(s =>
@@ -220,7 +308,9 @@ export const useRadioStore = defineStore('radio', () => {
 
     // 先在本地清单里同步过滤：不等任何境外接口，搜索框一敲就有结果
     const invalidUUIDs = getInvalidUUIDs()
-    let localFiltered = localStations.filter(s => !invalidUUIDs.has(s.stationuuid))
+    let localFiltered = sourceStations.value
+      .filter(s => !invalidUUIDs.has(s.stationuuid))
+      .filter(playableInEnv)
     const hidden = healthStore.hiddenUUIDs.value
     if (!showHidden.value && hidden.size > 0) {
       localFiltered = localFiltered.filter(s => !hidden.has(s.stationuuid))
@@ -246,14 +336,16 @@ export const useRadioStore = defineStore('radio', () => {
     stations.value = localFiltered
     isLoading.value = false
     if (localFiltered.length === 0) {
-      toastStore.showInfo('没有找到匹配的国内电台')
+      toastStore.showInfo(appMode.value === 'cn' ? '没有找到匹配的国内电台' : '没有找到匹配的电台')
     }
     scheduleProbe(localFiltered, 800)
 
     // 后台再去 API 补台标/码率：只补字段，不加台、不改地址
     // 绝不把 API 的地址加进列表，那些地址没实测过，混进来就是「搜出来点不动」的源头
     try {
-      const params: any = { limit: 100, hidebroken: true, countrycode: 'CN' }
+      // 只补台标/码率，不新增台；全球模式不限定国家，让同名台能匹配上
+      const params: any = { limit: 100, hidebroken: true }
+      if (appMode.value === 'cn') params.countrycode = 'CN'
       if (searchQuery.value) params.name = searchQuery.value
       if (selectedCountry.value) params.countrycode = selectedCountry.value
       if (selectedLanguage.value) params.language = selectedLanguage.value
@@ -308,7 +400,10 @@ export const useRadioStore = defineStore('radio', () => {
       // 全量健康巡检放后台：只探到期的（新台必探、死台 3 小时后重探、活台 24 小时内不重复探）
       void healthStore.sweep(chinaStations.value)
     }
-    void enrichFromApi(chinaStations.value, { countrycode: 'CN', limit: 100, hidebroken: true })
+    // 全球清单自带台标/标签/码率，只有国内清单需要后台补图标
+    if (appMode.value === 'cn') {
+      void enrichFromApi(chinaStations.value, { countrycode: 'CN', limit: 100, hidebroken: true })
+    }
   }
 
   const loadCategoryStations = async (tag: string) => {
@@ -333,7 +428,7 @@ export const useRadioStore = defineStore('radio', () => {
       try {
         const apiStations = await radioAPI.searchStations({
           tag,
-          countrycode: 'CN',
+          ...(appMode.value === 'cn' ? { countrycode: 'CN' } : {}),
           limit: 50,
           hidebroken: true
         })
@@ -400,7 +495,7 @@ export const useRadioStore = defineStore('radio', () => {
   }
 
   const getStationByUUID = async (uuid: string): Promise<RadioStation | null> => {
-    const local = localStations.find(s => s.stationuuid === uuid)
+    const local = sourceStations.value.find(s => s.stationuuid === uuid)
     if (local) return { ...local, allUrls: [local.url] }
     try {
       const api = await radioAPI.getStationByUUID(uuid)
@@ -413,7 +508,7 @@ export const useRadioStore = defineStore('radio', () => {
 
   const resetSearch = () => {
     searchQuery.value = ''
-    selectedCountry.value = 'CN'
+    selectedCountry.value = appMode.value === 'cn' ? 'CN' : ''
     selectedLanguage.value = ''
     selectedTag.value = ''
     stations.value = []
@@ -446,6 +541,13 @@ export const useRadioStore = defineStore('radio', () => {
     selectedLanguage,
     selectedTag,
     currentCategory,
+    appMode,
+    setAppMode,
+    sourceStations,
+    countryCache,
+    countryLoading,
+    loadCountryStations,
+    warmupCountries,
     filteredStations,
     searchStations,
     loadTopStations,

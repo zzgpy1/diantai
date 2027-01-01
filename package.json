@@ -1,7 +1,7 @@
 {
-  "name": "china-radio",
-  "version": "2.0.21",
-  "description": "国内电台 - 聆听中国",
+  "name": "global-radio",
+  "version": "2.1.0",
+  "description": "全球电台 - 聆听世界",
   "author": "zzgpy1",
   "repository": {
     "type": "git",
@@ -57,7 +57,7 @@
   },
   "build": {
     "appId": "com.chinaradio.app",
-    "productName": "国内电台",
+    "productName": "全球电台",
     "directories": {
       "output": "dist-electron"
     },

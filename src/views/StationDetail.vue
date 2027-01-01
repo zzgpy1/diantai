@@ -236,7 +236,7 @@ onMounted(async () => {
     const result = await radioStore.getStationByUUID(uuid)
     if (result) {
       station.value = result
-      document.title = `${result.name} · 国内电台`
+      document.title = `${result.name} · 全球电台`
     }
   } catch {
     toastStore.showError('加载电台详情失败')

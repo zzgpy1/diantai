@@ -1,32 +1,15 @@
-FROM node:18-alpine AS builder
-WORKDIR /app
-COPY package*.json ./
-RUN rm -f package-lock.json && NODE_ENV=development npm install --legacy-peer-deps
-COPY . .
-RUN npm run build
+# 全球电台 · 静态前端镜像
+#
+# 构建方式：先本地/CI 跑好 `npm run build`（产物在 dist/），再把 dist 直接打进 nginx。
+# 容器内不再执行 npm install —— 一是省掉构建期的外网依赖，
+# 二是没有 RUN 指令，arm64 主机也能交叉构建 amd64，两个架构秒出。
+#
+# 镜像站不可用时可指向宿主机已缓存的基础镜像：
+#   docker build --build-arg BASE=local/nginx-arm64:1.27.4 ...
+ARG BASE=nginx:1.27.4-alpine
+FROM ${BASE}
 
-FROM nginx:alpine
-COPY --from=builder /app/dist /usr/share/nginx/html
-# 直接写入 nginx 配置，避免外部文件依赖
-RUN echo 'server { \
-    listen 80; \
-    server_name _; \
-    root /usr/share/nginx/html; \
-    index index.html; \
-    gzip on; \
-    gzip_vary on; \
-    gzip_min_length 1024; \
-    gzip_types text/plain text/css text/xml text/javascript application/javascript application/xml+rss application/json; \
-    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2)$ { \
-        expires 1y; \
-        add_header Cache-Control "public, immutable"; \
-        access_log off; \
-    } \
-    location / { \
-        try_files $uri $uri/ /index.html; \
-    } \
-    add_header X-Frame-Options "SAMEORIGIN" always; \
-    add_header X-Content-Type-Options "nosniff" always; \
-    add_header X-XSS-Protection "1; mode=block" always; \
-}' > /etc/nginx/conf.d/default.conf
+COPY dist /usr/share/nginx/html
+COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+
 EXPOSE 80

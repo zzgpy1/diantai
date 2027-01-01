@@ -4,10 +4,28 @@
     <header class="page-head">
       <div class="page-head-inner">
         <div class="min-w-0 flex-1">
-          <h1 class="title-xl truncate">国内电台</h1>
+          <h1 class="title-xl truncate">
+            {{ radioStore.appMode === 'global' ? '全球电台' : '国内电台' }}
+          </h1>
           <p class="text-[12px] t3 mt-[2px] truncate tnum">
             {{ totalCount }} 个电台 · 点开即播
           </p>
+          <div class="mt-2 flex items-center gap-1.5">
+            <button
+              class="pill pill-sm"
+              :class="{ 'pill-on': radioStore.appMode === 'cn' }"
+              @click="switchMode('cn')"
+            >
+              国内
+            </button>
+            <button
+              class="pill pill-sm"
+              :class="{ 'pill-on': radioStore.appMode === 'global' }"
+              @click="switchMode('global')"
+            >
+              全球
+            </button>
+          </div>
         </div>
         <button class="icon-btn md:hidden" title="搜索" @click="$router.push('/search')">
           <MagnifyingGlassIcon class="w-5 h-5" />
@@ -30,7 +48,7 @@
           <div class="text-[15px] font-bold text-white leading-tight">
             {{ randomLoading ? '正在挑选…' : '随机听一个' }}
           </div>
-          <div class="text-[12px] text-white/75 mt-[3px]">从 {{ totalCount }} 个国内电台里随手挑</div>
+          <div class="text-[12px] text-white/75 mt-[3px]">从 {{ totalCount }} 个电台里随手挑</div>
         </div>
         <span class="hero-btn">
           <ArrowsRightLeftIcon class="w-[18px] h-[18px]" />
@@ -66,14 +84,14 @@
               v-for="cat in categories"
               :key="'c' + cat.value"
               class="pill"
-              :class="{ 'pill-on': currentCategory === cat.value && !currentProvince }"
+              :class="{ 'pill-on': currentCategory === cat.value && !currentProvince && !currentCountry }"
               @click="selectCategory(cat.value)"
             >
               {{ cat.label }}
             </button>
           </div>
 
-          <div class="hscroll mt-2">
+          <div v-if="radioStore.appMode === 'cn'" class="hscroll mt-2">
             <button
               v-for="prov in provinces"
               :key="'r' + prov.value"
@@ -82,6 +100,19 @@
               @click="selectProvince(prov.value)"
             >
               {{ prov.label }}
+            </button>
+          </div>
+
+          <!-- 全球模式：按国家/地区筛，按收录台数从多到少排 -->
+          <div v-else class="hscroll mt-2">
+            <button
+              v-for="c in countryList"
+              :key="'n' + c.value"
+              class="pill pill-sm"
+              :class="{ 'pill-on': currentCountry === c.value }"
+              @click="selectCountry(c.value)"
+            >
+              {{ c.label }}<span v-if="c.count" class="opacity-60"> {{ c.count }}</span>
             </button>
           </div>
         </div>
@@ -119,7 +150,10 @@
           <div class="flex items-end justify-between mb-2.5">
             <div class="min-w-0">
               <h2 class="title-lg truncate">{{ listTitle }}</h2>
-              <p class="text-[12px] t3 mt-[1px] tnum">{{ listCount }} 个电台</p>
+              <p class="text-[12px] t3 mt-[1px] tnum">
+                {{ listCount }} 个电台
+                <span v-if="countryLoadingNow && currentCountry" class="opacity-70"> · 正在加载该国全部台…</span>
+              </p>
             </div>
             <button class="refresh" :disabled="anyRefreshing" @click="refreshCurrent">
               <ArrowPathIcon class="w-[14px] h-[14px]" :class="{ spin: anyRefreshing }" />
@@ -168,6 +202,8 @@ import {
 import StationCard from '@/components/common/StationCard.vue'
 import { useI18n } from 'vue-i18n'
 import type { RadioStation } from '@/types/radio'
+import { globalStations } from '@/config/globalStations'
+import { countryIndex } from '@/config/countryIndex'
 
 const { t } = useI18n()
 const radioStore = useRadioStore()
@@ -179,6 +215,7 @@ const error = ref<string | null>(null)
 const randomLoading = ref(false)
 const currentCategory = ref('')
 const currentProvince = ref('')
+const currentCountry = ref('')
 const chinaLoading = ref(false)
 const categoryLoading = ref(false)
 const provinceLoading = ref(false)
@@ -229,6 +266,71 @@ const provinceList = [
 
 const provinces = computed(() => provinceList)
 
+// 全球模式的国家/地区筛选：优先用索引表（含该国总台数），索引缺失时回落到精选统计
+const countryList = computed(() => {
+  if (countryIndex.length > 0) {
+    return [{ value: '', label: '全部国家', count: 0 }, ...countryIndex.map(c => ({ value: c.code, label: c.name, count: c.count }))]
+  }
+  const map = new Map<string, { value: string; label: string; count: number }>()
+  for (const s of globalStations) {
+    const code = s.countrycode || ''
+    if (!code) continue
+    const cur = map.get(code) || { value: code, label: s.country || code, count: 0 }
+    cur.count++
+    map.set(code, cur)
+  }
+  const list = Array.from(map.values()).sort((a, b) => b.count - a.count)
+  return [{ value: '', label: '全部国家', count: globalStations.length }, ...list]
+})
+
+/** 已从分片里拉到的国家全量数据 */
+const countryFull = ref<Record<string, RadioStation[]>>({})
+const countryLoadingNow = ref(false)
+
+const getCountryLabel = (code: string) => {
+  const found = countryList.value.find(c => c.value === code)
+  return found ? found.label : code
+}
+
+const selectCountry = async (code: string) => {
+  currentCountry.value = currentCountry.value === code ? '' : code
+  currentCategory.value = ''
+  currentProvince.value = ''
+  radioStore.categoryStations = []
+  radioStore.provinceStations = []
+  visibleCount.value = PAGE_SIZE
+
+  const target = currentCountry.value
+  if (!target) return
+  // 先用手上的精选台立刻出列表，再去拉该国全量，拉到后替换（不阻塞、不影响播放）
+  if (countryFull.value[target]) return
+  countryLoadingNow.value = true
+  try {
+    const list = await radioStore.loadCountryStations(target)
+    if (list && list.length && currentCountry.value === target) {
+      countryFull.value = { ...countryFull.value, [target]: list }
+    }
+  } finally {
+    countryLoadingNow.value = false
+  }
+}
+
+const switchMode = async (mode: 'cn' | 'global') => {
+  if (radioStore.appMode === mode) return
+  radioStore.setAppMode(mode)
+  currentCategory.value = ''
+  currentProvince.value = ''
+  currentCountry.value = ''
+  radioStore.categoryStations = []
+  radioStore.provinceStations = []
+  visibleCount.value = PAGE_SIZE
+  await radioStore.loadChinaStations()
+  // 切到全球模式后，空闲时悄悄把台数最多的几个国家拉到本地，点开就不用等
+  if (mode === 'global' && countryIndex.length > 0) {
+    radioStore.warmupCountries(countryIndex.slice(0, 12).map(c => c.code), 2)
+  }
+}
+
 const chinaStations = computed(() => radioStore.chinaStations)
 const categoryStations = computed(() => radioStore.categoryStations)
 const provinceStations = computed(() => radioStore.provinceStations)
@@ -240,12 +342,25 @@ const anyRefreshing = computed(
 const totalCount = computed(() => chinaStations.value.length)
 
 // 当前该显示哪一份列表
+// https 网页里播不了 http 流，渲染层再保险一次（分片数据是从 JSON 来的，没走 store 的过滤）
+const isHttpsPage = typeof window !== 'undefined' && window.location.protocol === 'https:'
+const playableHere = (s: RadioStation) =>
+  !isHttpsPage || /^https:\/\//i.test(s.url_resolved || s.url || '')
+
+/** 某国家的台：分片拉到了用全量，否则先用手上精选 */
+const stationsOfCountry = (code: string): RadioStation[] => {
+  const full = countryFull.value[code]
+  if (full && full.length) return full.filter(playableHere)
+  return chinaStations.value.filter(s => s.countrycode === code)
+}
+
 const currentList = computed<RadioStation[]>(() => {
+  const base = currentCountry.value ? stationsOfCountry(currentCountry.value) : chinaStations.value
   const raw = currentCategory.value
     ? categoryStations.value
     : currentProvince.value
       ? provinceStations.value
-      : chinaStations.value
+      : base
   // 巡检判定无响应的台先收起来，用户点「查看」才放出来
   if (radioStore.showHidden) return raw
   const hidden = radioStore.hiddenUUIDs
@@ -255,11 +370,12 @@ const currentList = computed<RadioStation[]>(() => {
 
 /** 当前筛选下被自动隐藏的台，展开时给用户看 */
 const hiddenInList = computed<RadioStation[]>(() => {
+  const base = currentCountry.value ? stationsOfCountry(currentCountry.value) : chinaStations.value
   const raw = currentCategory.value
     ? categoryStations.value
     : currentProvince.value
       ? provinceStations.value
-      : chinaStations.value
+      : base
   const hidden = radioStore.hiddenUUIDs
   if (!hidden.size) return []
   return raw.filter(s => hidden.has(s.stationuuid))
@@ -309,14 +425,15 @@ const hasMore = computed(() => restCount.value > 0)
 const loadMore = () => {
   visibleCount.value += PAGE_SIZE
 }
-watch([currentCategory, currentProvince], () => {
+watch([currentCategory, currentProvince, currentCountry], () => {
   visibleCount.value = PAGE_SIZE
 })
 
 const listTitle = computed(() => {
   if (currentCategory.value) return getCategoryLabel(currentCategory.value)
   if (currentProvince.value) return getProvinceLabel(currentProvince.value)
-  return '全部频道'
+  if (currentCountry.value) return getCountryLabel(currentCountry.value)
+  return radioStore.appMode === 'global' ? '全球频道' : '全部频道'
 })
 
 const getCategoryLabel = (value: string) => {

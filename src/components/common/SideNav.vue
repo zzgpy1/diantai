@@ -10,7 +10,7 @@
         <SignalIcon class="w-5 h-5" />
       </div>
       <div class="leading-tight">
-        <div class="text-[15px] font-bold t1">国内电台</div>
+        <div class="text-[15px] font-bold t1">全球电台</div>
         <div class="text-[10px] font-semibold tracking-[0.14em] t3">CN RADIO</div>
       </div>
     </router-link>

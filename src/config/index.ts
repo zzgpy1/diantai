@@ -20,7 +20,7 @@ export const API_CONFIG = {
 }
 
 export const APP_CONFIG = {
-  name: '国内电台',
+  name: '全球电台',
   version: pkg.version, // 从 package.json 动态获取
   maxHistoryItems: 500,
   sleepTimerOptions: [15, 30, 45, 60, 90, 120],

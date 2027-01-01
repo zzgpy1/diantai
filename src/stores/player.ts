@@ -448,8 +448,8 @@ export const usePlayerStore = defineStore('player', () => {
         : []
       navigator.mediaSession.metadata = new MediaMetadata({
         title: station.name,
-        artist: station.country || '国内电台',
-        album: '国内电台',
+        artist: station.country || '全球电台',
+        album: '全球电台',
         artwork
       })
     } catch (e) {
