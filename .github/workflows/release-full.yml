@@ -114,6 +114,80 @@ jobs:
           name: electron-win
           path: dist-electron/*.exe
 
+  # Tauri 版：用系统自带的 WebView2 做壳，安装包几 MB，体积远小于 Electron
+  build-tauri:
+    name: Build Tauri Windows
+    needs: build-web
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: 'npm'
+
+      - name: Sync version into package.json and tauri.conf.json
+        shell: pwsh
+        run: |
+          $VERSION = if ("${{ github.event_name }}" -eq "push") { "${{ github.ref_name }}" } else { "${{ github.event.inputs.tag }}" }
+          $VERSION = $VERSION -replace '^v', ''
+          npm version $VERSION --no-git-tag-version --allow-same-version
+          node -e "const fs=require('fs');const p='src-tauri/tauri.conf.json';const j=JSON.parse(fs.readFileSync(p,'utf8'));j.version='$VERSION';fs.writeFileSync(p,JSON.stringify(j,null,2));"
+          Get-Content src-tauri/tauri.conf.json | Select-String '"version"'
+
+      - name: Download Web build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: dist/
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          $env:NODE_ENV = 'development'
+          Remove-Item -Recurse -Force node_modules -ErrorAction SilentlyContinue
+          Remove-Item -Force package-lock.json -ErrorAction SilentlyContinue
+          npm install --legacy-peer-deps --registry https://registry.npmmirror.com --fetch-retries=3
+
+      - name: Verify web dist present
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'dist/index.html')) { throw 'dist/index.html 缺失，前端产物没下来' }
+          (Get-Item 'dist/index.html').Length
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Rust
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Build Tauri NSIS installer
+        shell: pwsh
+        run: npx tauri build --bundles nsis
+
+      - name: Rename installer to Setup.<version>.exe
+        shell: pwsh
+        run: |
+          $VERSION = node -p "require('./package.json').version"
+          $src = Get-ChildItem 'src-tauri/target/release/bundle/nsis' -Filter '*-setup.exe' | Select-Object -First 1
+          if (-not $src) { Get-ChildItem 'src-tauri/target/release/bundle/nsis' -Recurse; throw '没找到 NSIS 产物' }
+          $out = "src-tauri/target/release/bundle/nsis/Setup.$VERSION.exe"
+          Move-Item $src.FullName $out -Force
+          "{0} -> {1:N2} MB" -f (Split-Path $out -Leaf), ((Get-Item $out).Length/1MB)
+
+      - name: Upload Tauri artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: tauri-win
+          path: src-tauri/target/release/bundle/nsis/Setup.*.exe
+
   build-android:
     name: Build Android APK
     needs: build-web

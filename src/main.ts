@@ -4,9 +4,13 @@ import { createI18n } from 'vue-i18n'
 import router from './router'
 import App from './App.vue'
 import './style.css'
+import { installTauriBridge } from './services/tauriBridge'
 
 import zh from './locales/zh.json'
 import en from './locales/en.json'
+
+// Tauri 桌面端：先把同形状的 electronAPI 桥注入，业务代码无需分支
+installTauriBridge()
 
 // 使用环境变量，优先从 import.meta.env 读取
 const appVersion = import.meta.env.VITE_APP_VERSION || '2.0.3'

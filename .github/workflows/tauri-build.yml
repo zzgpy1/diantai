@@ -1,0 +1,90 @@
+name: Tauri Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src-tauri/**'
+      - 'src/services/tauriBridge.ts'
+      - 'src/main.ts'
+      - 'package.json'
+      - '.github/workflows/tauri-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  tauri-win:
+    name: Tauri Windows (测试包，不上架)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          $env:NODE_ENV = 'development'
+          Remove-Item -Recurse -Force node_modules -ErrorAction SilentlyContinue
+          npm install --legacy-peer-deps --registry https://registry.npmmirror.com --fetch-retries=3
+
+      - name: Build frontend
+        shell: pwsh
+        env:
+          VITE_BASE_URL: /
+        run: |
+          npm run build
+          if (-not (Test-Path 'dist/index.html')) { throw 'dist/index.html 缺失' }
+
+      - name: Sync version
+        shell: pwsh
+        run: |
+          $V = node -p "require('./package.json').version"
+          node -e "const fs=require('fs');const p='src-tauri/tauri.conf.json';const j=JSON.parse(fs.readFileSync(p,'utf8'));j.version='$V';fs.writeFileSync(p,JSON.stringify(j,null,2));"
+          echo "tauri version -> $V"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Rust
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Build Tauri NSIS
+        shell: pwsh
+        run: npx tauri build --bundles nsis
+
+      - name: Normalize artifact name
+        shell: pwsh
+        run: |
+          $V = node -p "require('./package.json').version"
+          $dir = 'src-tauri/target/release/bundle/nsis'
+          Get-ChildItem $dir -Recurse | ForEach-Object { $_.FullName }
+          $src = Get-ChildItem $dir -Filter '*-setup.exe' -Recurse | Select-Object -First 1
+          if (-not $src) { throw '没找到 NSIS 安装包产物' }
+          $out = Join-Path $dir "Setup.$V.exe"
+          Move-Item $src.FullName $out -Force
+          "== 安装包：{0} {1:N2} MB ==" -f (Split-Path $out -Leaf), ((Get-Item $out).Length / 1MB)
+
+      - name: Also report raw exe size
+        shell: pwsh
+        run: |
+          if (Test-Path 'src-tauri/target/release/diantai.exe') {
+            "主程序 diantai.exe: {0:N2} MB" -f ((Get-Item 'src-tauri/target/release/diantai.exe').Length / 1MB)
+          }
+
+      - name: Upload Tauri installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: tauri-win
+          path: src-tauri/target/release/bundle/nsis/Setup.*.exe
+          if-no-files-found: error
