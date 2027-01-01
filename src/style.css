@@ -283,6 +283,32 @@ html.dark {
       gap: 8px 8px;
     }
   }
+  /* 展开全部国家后：手机也不再横滚，多行铺开方便找 */
+  .hscroll.is-expanded {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 8px 8px;
+  }
+
+  /* 国家列表的展开/收起：跟在列表下方一行，低调但好点 */
+  .fold-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 2px;
+    padding: 2px 2px;
+    font-size: 12px;
+    font-weight: 550;
+    color: var(--text-3);
+    transition: color 0.16s ease;
+  }
+  .fold-more:hover {
+    color: var(--brand);
+  }
+  .fold-more-up {
+    margin-top: 0;
+    margin-bottom: 4px;
+  }
 
   /* ---------- 按钮 ---------- */
   .btn-primary {

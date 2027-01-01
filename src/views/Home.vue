@@ -103,16 +103,37 @@
             </button>
           </div>
 
-          <!-- 全球模式：按国家/地区筛，按收录台数从多到少排 -->
-          <div v-else class="hscroll mt-2">
+          <!-- 全球模式：按国家/地区筛，按收录台数从多到少排；默认收一屏，箭头展开全部 -->
+          <div v-else class="mt-2">
+            <!-- 展开后「收起」放到列表上方，免得要滚过几十行才够得着 -->
             <button
-              v-for="c in countryList"
-              :key="'n' + c.value"
-              class="pill pill-sm"
-              :class="{ 'pill-on': currentCountry === c.value }"
-              @click="selectCountry(c.value)"
+              v-if="countryExpanded"
+              class="fold-more fold-more-up"
+              title="收起国家列表"
+              @click="countryExpanded = false"
             >
-              {{ c.label }}<span v-if="c.count" class="opacity-60"> {{ c.count }}</span>
+              收起国家列表
+              <ChevronDownIcon class="w-3.5 h-3.5 rotate-180" />
+            </button>
+            <div class="hscroll" :class="{ 'is-expanded': countryExpanded }">
+              <button
+                v-for="c in countryVisible"
+                :key="'n' + c.value"
+                class="pill pill-sm"
+                :class="{ 'pill-on': currentCountry === c.value }"
+                @click="selectCountry(c.value)"
+              >
+                {{ c.label }}<span v-if="c.count" class="opacity-60"> {{ c.count }}</span>
+              </button>
+            </div>
+            <button
+              v-if="!countryExpanded && countryRestCount > 0"
+              class="fold-more"
+              title="展开全部国家"
+              @click="countryExpanded = true"
+            >
+              展开全部 {{ countryList.length }} 个国家 · 还有 {{ countryRestCount }} 个
+              <ChevronDownIcon class="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
@@ -196,6 +217,7 @@
             <div v-if="groupRestCount > 0" class="mt-4">
               <button class="btn-ghost w-full !h-11" @click="loadMoreGroups">
                 再看 {{ groupRestCount > GROUP_BATCH ? GROUP_BATCH : groupRestCount }} 个国家 · 还剩 {{ groupRestCount }} 个
+                <ChevronDownIcon class="w-4 h-4 opacity-60" />
               </button>
             </div>
           </template>
@@ -238,7 +260,8 @@ import {
   ArrowPathIcon,
   SignalSlashIcon,
   ExclamationTriangleIcon,
-  EyeSlashIcon
+  EyeSlashIcon,
+  ChevronDownIcon
 } from '@heroicons/vue/24/outline'
 import StationCard from '@/components/common/StationCard.vue'
 import { useI18n } from 'vue-i18n'
@@ -328,6 +351,25 @@ const countryList = computed(() => {
 const countryFull = ref<Record<string, RadioStation[]>>({})
 const countryLoadingNow = ref(false)
 
+// 200 个国家/地区全平铺会把首屏撑满，默认只漏一屏能看下的量，
+// 想找小众国家点向下箭头再展开。当前选中的国家永远保持可见。
+const COUNTRY_COLLAPSED = 12
+const countryExpanded = ref(false)
+
+const countryVisible = computed(() => {
+  const all = countryList.value
+  if (countryExpanded.value || all.length <= COUNTRY_COLLAPSED + 1) return all
+  const head = all.slice(0, COUNTRY_COLLAPSED)
+  const cur = currentCountry.value
+  if (cur && !head.some(c => c.value === cur)) {
+    const picked = all.find(c => c.value === cur)
+    if (picked) return [...head, picked]
+  }
+  return head
+})
+
+const countryRestCount = computed(() => Math.max(0, countryList.value.length - COUNTRY_COLLAPSED))
+
 const getCountryLabel = (code: string) => {
   const found = countryList.value.find(c => c.value === code)
   return found ? found.label : code
@@ -410,6 +452,7 @@ const switchMode = async (mode: 'cn' | 'global') => {
   currentCategory.value = ''
   currentProvince.value = ''
   currentCountry.value = ''
+  countryExpanded.value = false
   radioStore.categoryStations = []
   radioStore.provinceStations = []
   visibleCount.value = PAGE_SIZE
