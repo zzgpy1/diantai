@@ -43,6 +43,8 @@ export const usePlayerStore = defineStore('player', () => {
   let wakeLock: WakeLockLike | null = null
   let lifecycleBound = false
   let lastResumeAttemptAt = 0
+  // 起播超时后已经原地重连过的台，成功起播后会清掉，保证下次还能再给一次机会
+  const startRetried = new Set<string>()
 
   const sleepTimer = ref<number | null>(null)
   const sleepTimerRemaining = ref(0)
@@ -265,6 +267,8 @@ export const usePlayerStore = defineStore('player', () => {
       audio.value.addEventListener('canplay', () => {
         isBuffering.value = false
         clearBufferGuard()
+        // 这台已经真的起来了，把「重连机会」还回去
+        if (currentStation.value) startRetried.delete(currentStation.value.stationuuid)
       })
 
       audio.value.addEventListener('ended', () => {
@@ -318,8 +322,9 @@ export const usePlayerStore = defineStore('player', () => {
 
   // 直播流「连上了但缓冲还没攒够」时直接 play()，浏览器会立刻进入 waiting，
   // 表现就是播一秒停三秒。先等 canplay / 有可用缓冲再起播，一次喂饱。
-  // 超时从 6s 收到 3.2s：直连流绝大多数 1~2 秒就能出声，等太久只会让换台显得很慢。
-  const waitForReady = (el: HTMLAudioElement, timeout = 3200): Promise<void> =>
+  // 超时从 6s 收到 3.2s，再收到 800ms：直播流一旦有首帧就能出声，
+  // 干等 canplay 反而让「点台到出声」多耗两三秒，那正是用户说的「加载慢」。
+  const waitForReady = (el: HTMLAudioElement, timeout = 800): Promise<void> =>
     new Promise<void>(resolve => {
       if (el.readyState >= 3) return resolve()
       let done = false
@@ -337,6 +342,91 @@ export const usePlayerStore = defineStore('player', () => {
     })
 
   // 直播流的首次 play() 常因流未就绪直接失败，做退避重试，最多 2 次
+  const PLAY_TIMEOUT = 6000
+  // 起播看门狗：连上了却一直不出数据（Icecast 抽风、TLS 卡住、源站限流）
+  // 时 Chromium 既不报 error 也不让 play() 失败，UI 会永远停在「正在收听」。
+  const START_WATCHDOG_MS = 10000
+
+  const armStartWatchdog = (station: RadioStation, url: string, el: HTMLAudioElement): void => {
+    const sid = station.stationuuid
+    window.setTimeout(() => {
+      if (!desiredPlaying) return
+      if (currentStation.value?.stationuuid !== sid) return
+      if (el.readyState >= 1) return
+      const urls = station.allUrls || [station.url]
+      const isLastSource = currentUrlIndex.value >= urls.length - 1
+      if (isLastSource && !startRetried.has(sid)) {
+        startRetried.add(sid)
+        console.warn(`${START_WATCHDOG_MS / 1000} 秒无数据，先原地重连一次:`, url)
+        try {
+          el.load()
+        } catch {
+          /* 忽略 */
+        }
+        const again = el.play()
+        again?.catch(() => {
+          /* 重连失败交给下一轮看门狗 */
+        })
+        armStartWatchdog(station, url, el)
+        return
+      }
+      console.warn(`重连后仍无音频数据，判定该源不可用:`, url)
+      switchToNextSourceOrFail(station)
+    }, START_WATCHDOG_MS)
+  }
+
+  // 悬停预热：鼠标停在卡片上就把 TCP/TLS 握起来、让源站开始推数据，
+  // 点下去省掉握手那 1~2 秒。同一地址 30 秒内只做一次，别去骚扰源站。
+  const warmedAt = new Map<string, number>()
+  const WARM_TTL = 30000
+  let warmPool: HTMLAudioElement[] = []
+
+  const warmUpStation = (station: RadioStation): void => {
+    try {
+      const url = (station.allUrls && station.allUrls[0]) || station.url
+      if (!url) return
+      // HLS 预热得整套 hls.js 起来，代价太大，跳过
+      if (isHlsUrl(url)) return
+      const now = Date.now()
+      const last = warmedAt.get(url)
+      if (last && now - last < WARM_TTL) return
+      warmedAt.set(url, now)
+
+      const el = document.createElement('audio')
+      el.preload = 'auto'
+      el.muted = true
+      el.style.cssText =
+        'position:fixed;left:-9999px;bottom:0;width:1px;height:1px;opacity:0.01;pointer-events:none;'
+      el.src = url
+      document.body.appendChild(el)
+      el.load()
+      warmPool.push(el)
+
+      const drop = (target: HTMLAudioElement) => {
+        try {
+          target.pause()
+          target.removeAttribute('src')
+          target.load()
+          target.remove()
+        } catch {
+          /* 已经被回收时忽略 */
+        }
+        warmPool = warmPool.filter(x => x !== target)
+      }
+
+      // 拉 6 秒就够建连并让源站爽快给首包，之后清掉不占内存
+      window.setTimeout(() => drop(el), 6000)
+      // 池子最多留 3 个，超了先丢最老的
+      while (warmPool.length > 3) {
+        const oldest = warmPool[0]
+        if (oldest) drop(oldest)
+        else break
+      }
+    } catch {
+      /* 预热失败不影响正常播放 */
+    }
+  }
+
   const playStation = async (station: RadioStation, retryCount = 0): Promise<void> => {
     const MAX_PLAY_RETRIES = 2
     if (!audio.value) initAudio()
@@ -397,8 +487,21 @@ export const usePlayerStore = defineStore('player', () => {
         audioEl.src = firstUrl
         audioEl.load()
         await waitForReady(audioEl)
-        playPromise = audioEl.play()
-        await playPromise
+        // 直连流在「连上了不出数据」时 play() 既不 resolve 也不 reject，
+        // 裸 await 会把整个 playStation 挂死（isLoading 永远收不掉）。
+        // 给它一个上限，超时按失败处理，后面会走重试 / 换源。
+        const p = audioEl.play()
+        p.catch(() => {
+          /* 超时后这个 promise 可能才 reject，先把尾巴吃掉别抛 unhandled */
+        })
+        playPromise = p
+        await Promise.race([
+          p,
+          new Promise<void>((_, reject) =>
+            window.setTimeout(() => reject(new Error('起播超时')), PLAY_TIMEOUT)
+          )
+        ])
+        armStartWatchdog(station, firstUrl, audioEl)
       }
 
       radioAPI.recordClick(station.stationuuid).catch(() => {})
@@ -587,6 +690,7 @@ export const usePlayerStore = defineStore('player', () => {
     isFavorite,
     progress,
     initAudio,
+    warmUpStation,
     playStation,
     pauseStation,
     resumeStation,

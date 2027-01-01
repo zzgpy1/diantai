@@ -42,8 +42,10 @@ export function attachHls(audioEl: HTMLAudioElement, url: string, hooks: HlsHook
     // 换台就得先下满 3 片才出声，这就是「点台等半天」。降到 2 明显更快，同时仍留一片余量。
     liveSyncDurationCount: 2,
     maxLiveSyncPlaybackRate: 1.5,
-    maxBufferLength: 20,
-    maxMaxBufferLength: 60,
+    // 缓冲给厚一点：全球台多在国外机房，带宽抖动比国内狠，
+    // 之前 20/60 秒的池子偶发见底，表现就是播着播着「咕」一下补缓冲。
+    maxBufferLength: 25,
+    maxMaxBufferLength: 75,
     manifestLoadingTimeOut: 10000,
     manifestLoadingMaxRetry: 4,
     fragLoadingTimeOut: 15000,
@@ -60,7 +62,7 @@ export function attachHls(audioEl: HTMLAudioElement, url: string, hooks: HlsHook
     // 手机后台/锁屏时内存吃紧，MSE 的 SourceBuffer 会被系统回收导致静默停播。
     // 关掉回看缓冲、限制总缓冲体积，能明显少掉这类「锁屏一会儿就没声」的情况。
     backBufferLength: 0,
-    maxBufferSize: 12 * 1000 * 1000
+    maxBufferSize: 16 * 1000 * 1000
   })
 
   hls.on(Hls.Events.MANIFEST_PARSED, () => {

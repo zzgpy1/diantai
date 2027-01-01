@@ -6,6 +6,8 @@
     tabindex="0"
     @click="goToDetail"
     @keydown.enter="goToDetail"
+    @mouseenter="onHover"
+    @focus="onHover"
   >
     <!-- 台标 -->
     <div class="scard-art">
@@ -109,6 +111,13 @@ const probeStatus = computed<'ok' | 'dead' | undefined>(() => {
   return radioStore.getProbeStatus(props.station.stationuuid)
 })
 const isDead = computed(() => probeStatus.value === 'dead')
+
+// 鼠标停在卡片上就先把这条流握起来（手机没有 hover，天然不受影响），
+// 点播放时省掉 TCP/TLS 握手和首包的 1~2 秒等待。
+const onHover = () => {
+  if (isDead.value) return
+  playerStore.warmUpStation(props.station)
+}
 
 const TAG_LABELS: Record<string, string> = {
   music: '音乐',
