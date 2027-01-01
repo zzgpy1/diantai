@@ -22,6 +22,9 @@ export interface UpdateState {
   phase: UpdatePhase
   /** 0~100，安卓端原生下载拿不到进度时就一直是 0 */
   percent: number
+  /** 已下载字节 / 总字节，桌面端用来显示 xx MB / yy MB */
+  received: number
+  total: number
   latest: ReleaseInfo | null
   message: string
   current: string
@@ -30,6 +33,8 @@ export interface UpdateState {
 export const updateState = reactive<UpdateState>({
   phase: 'idle',
   percent: 0,
+  received: 0,
+  total: 0,
   latest: null,
   message: '',
   current: getCurrentVersion()
@@ -79,7 +84,13 @@ const bindDesktopProgress = () => {
   const api = window.electronAPI
   if (!api?.onUpdateProgress) return
   detachProgress = api.onUpdateProgress((p) => {
-    set({ phase: 'downloading', percent: Math.max(0, Math.min(100, p.percent || 0)) })
+    set({
+      phase: 'downloading',
+      percent: Math.max(0, Math.min(100, p.percent || 0)),
+      received: p.received || 0,
+      total: p.total || 0,
+      message: ''
+    })
   })
 }
 
@@ -96,10 +107,18 @@ const runDesktop = async (info: ReleaseInfo): Promise<boolean> => {
     return false
   }
   bindDesktopProgress()
-  set({ phase: 'downloading', percent: 0, message: `正在下载 v${info.version}…` })
-  const filePath = await api.downloadUpdate(urls, `全球电台-Setup-${info.version}.exe`)
+  set({
+    phase: 'downloading',
+    percent: 0,
+    received: 0,
+    total: 0,
+    message: `正在下载 v${info.version}…`
+  })
+  const res = await api.downloadUpdate(urls, `全球电台-Setup-${info.version}.exe`)
+  const filePath = typeof res === 'string' ? res : res?.path
   if (!filePath) {
-    set({ phase: 'error', message: '下载失败，可在设置里换网络重试' })
+    const why = (typeof res === 'object' && res?.error) || '所有下载通道均失败'
+    set({ phase: 'error', message: `下载失败：${why}` })
     return false
   }
   set({ phase: 'installing', percent: 100, message: '下载完成，应用会自动退出并启动安装程序…' })

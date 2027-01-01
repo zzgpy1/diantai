@@ -1,6 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
-type Payload = { version?: string; percent?: number; message?: string }
+type Payload = {
+  version?: string
+  percent?: number
+  received?: number
+  total?: number
+  message?: string
+}
 type Listener = (p: Payload) => void
 
 const on = (channel: string, cb: Listener) => {

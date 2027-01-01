@@ -1,6 +1,6 @@
 {
   "name": "global-radio",
-  "version": "2.1.6",
+  "version": "2.1.7",
   "description": "全球电台 - 聆听世界",
   "author": "zzgpy1",
   "repository": {
@@ -63,6 +63,11 @@
     "directories": {
       "output": "dist-electron"
     },
+    "compression": "maximum",
+    "electronLanguages": [
+      "zh-CN",
+      "en-US"
+    ],
     "files": [
       "dist/**/*",
       "electron-build/**/*"

@@ -3,20 +3,22 @@ import * as path from 'path'
 import * as url from 'url'
 import * as fs from 'fs'
 import { spawn } from 'child_process'
-import https from 'https'
-import http from 'http'
 
 let mainWindow: BrowserWindow | null = null
 
 const REPO = 'zzgpy1/diantai'
 const UA = 'diantai-desktop-updater'
-// GitHub API 直连不通时的镜像兜底（家里 NAS 上的 gh-proxy Worker）
+// GitHub API 直连不通时的镜像兜底（gh-proxy.19860519.xyz 已失效，换 gh-proxy.com）
 const API_MIRRORS = [
   `https://api.github.com/repos/${REPO}/releases/latest`,
-  `https://gh-proxy.19860519.xyz/https://api.github.com/repos/${REPO}/releases/latest`
+  `https://gh-proxy.com/https://api.github.com/repos/${REPO}/releases/latest`,
+  `https://ghproxy.net/https://api.github.com/repos/${REPO}/releases/latest`
 ]
 
-/** 带 UA / 超时 / 重定向的 GET，返回解析后的对象，失败返回 null */
+/**
+ * 带 UA / 超时 / 重定向的 GET，返回解析后的对象，失败返回 null。
+ * 用 net 而不是 https：Chromium 网络栈才会读系统代理，用户开了代理才真的生效。
+ */
 function getJSON(target: string, timeoutMs = 12000): Promise<any> {
   return new Promise((resolve) => {
     let done = false
@@ -25,62 +27,44 @@ function getJSON(target: string, timeoutMs = 12000): Promise<any> {
       done = true
       resolve(v)
     }
-    const req = https.get(
-      target,
-      {
-        headers: {
-          'User-Agent': UA,
-          Accept: 'application/vnd.github.v3+json'
-        }
-      },
-      (res) => {
-        // 跟随重定向（镜像 Worker 常见 302）
-        if ((res.statusCode === 301 || res.statusCode === 302) && res.headers.location) {
-          res.resume()
-          const next = res.headers.location.startsWith('http')
-            ? res.headers.location
-            : new URL(res.headers.location, target).toString()
-          const mod = next.startsWith('https') ? https : http
-          mod
-            .get(
-              next,
-              { headers: { 'User-Agent': UA, Accept: 'application/vnd.github.v3+json' } },
-              (r2) => {
-                let buf = ''
-                r2.on('data', (c) => (buf += c))
-                r2.on('end', () => {
-                  try {
-                    finish(JSON.parse(buf))
-                  } catch {
-                    finish(null)
-                  }
-                })
-              }
-            )
-            .on('error', () => finish(null))
-          return
-        }
-        let data = ''
-        res.on('data', (chunk) => (data += chunk))
-        res.on('end', () => {
-          try {
-            finish(JSON.parse(data))
-          } catch {
-            console.warn(`[更新] ${target} 返回非 JSON，status=${res.statusCode}`)
-            finish(null)
-          }
+    const req = net.request({ url: target, method: 'GET', redirect: 'follow' })
+    req.setHeader('User-Agent', UA)
+    req.setHeader('Accept', 'application/vnd.github.v3+json')
+    req.on('response', (res) => {
+      const code = res.statusCode || 0
+      if (code !== 200) {
+        console.warn(`[更新] ${target.slice(0, 70)} 返回 ${code}`)
+        res.on('data', () => {
+          /* 丢弃 */
         })
+        res.on('end', () => finish(null))
+        return
       }
-    )
-    req.setTimeout(timeoutMs, () => {
-      console.warn(`[更新] ${target} 超时`)
-      req.destroy()
+      let data = ''
+      res.on('data', (chunk: Buffer) => (data += chunk.toString('utf8')))
+      res.on('end', () => {
+        try {
+          finish(JSON.parse(data))
+        } catch {
+          console.warn(`[更新] ${target.slice(0, 70)} 返回非 JSON`)
+          finish(null)
+        }
+      })
+    })
+    req.on('error', (err: Error) => {
+      console.warn(`[更新] ${target.slice(0, 70)} 请求失败:`, err?.message)
       finish(null)
     })
-    req.on('error', (err) => {
-      console.warn(`[更新] ${target} 请求失败:`, err.message)
+    setTimeout(() => {
+      if (done) return
+      try {
+        req.abort()
+      } catch {
+        /* ignore */
+      }
       finish(null)
-    })
+    }, timeoutMs)
+    req.end()
   })
 }
 
@@ -93,7 +77,7 @@ function getJSON(target: string, timeoutMs = 12000): Promise<any> {
 function downloadOnce(
   target: string,
   dest: string,
-  onProgress: (pct: number) => void
+  onProgress: (p: { percent: number; received: number; total: number }) => void
 ): Promise<boolean> {
   return new Promise((resolve) => {
     let settled = false
@@ -155,7 +139,9 @@ function downloadOnce(
       res.on('data', (chunk: Buffer) => {
         got += chunk.length
         lastTick = Date.now()
-        if (total) onProgress(Math.min(99, Math.round((got * 100) / total)))
+        // 即使服务端不给 content-length（分块传输），也把已下载字节报上去，进度条能动
+        const percent = total ? Math.min(99, Math.round((got * 100) / total)) : 0
+        onProgress({ percent, received: got, total })
         ws?.write(chunk)
       })
       res.on('end', () => {
@@ -189,9 +175,12 @@ function downloadOnce(
   })
 }
 
-/** 逐个候选通道试下载，成功返回落盘路径 */
-async function downloadFromMirrors(urls: string[], fileName: string): Promise<string | null> {
-  if (!Array.isArray(urls) || !urls.length) return null
+/** 逐个候选通道试下载，成功返回落盘路径，失败带上最后一个原因 */
+async function downloadFromMirrors(
+  urls: string[],
+  fileName: string
+): Promise<{ path: string | null; error: string }> {
+  if (!Array.isArray(urls) || !urls.length) return { path: null, error: '没有可用的下载地址' }
   const safeName = path.basename(fileName || 'update.exe').replace(/[\\/:*?"<>|]/g, '_')
   const dest = path.join(app.getPath('temp'), safeName)
   try {
@@ -199,23 +188,30 @@ async function downloadFromMirrors(urls: string[], fileName: string): Promise<st
   } catch {
     /* ignore */
   }
+  let lastErr = ''
   for (const target of urls) {
     console.log('[更新] 尝试下载通道:', target.slice(0, 90))
     try {
-      const ok = await downloadOnce(target, dest, (pct) => {
-        mainWindow?.webContents.send('update-progress', { percent: pct })
+      const ok = await downloadOnce(target, dest, (p) => {
+        mainWindow?.webContents.send('update-progress', {
+          percent: p.percent,
+          received: p.received,
+          total: p.total
+        })
       })
       if (ok) {
         const size = fs.statSync(dest).size
         console.log(`[更新] 下载完成 ${dest} (${(size / 1048576).toFixed(1)}MB)`)
-        return dest
+        return { path: dest, error: '' }
       }
+      lastErr = `通道无响应或中途断开：${new URL(target).host}`
     } catch (e) {
-      console.warn('[更新] 该通道失败:', (e as Error)?.message)
+      lastErr = `通道出错：${(e as Error)?.message || ''}`
+      console.warn('[更新] 该通道失败:', lastErr)
     }
   }
   console.warn('[更新] 所有通道均失败')
-  return null
+  return { path: null, error: lastErr || '所有下载通道均失败' }
 }
 
 function createWindow() {

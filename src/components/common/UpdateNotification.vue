@@ -24,8 +24,16 @@
           </div>
 
           <!-- 下载进度 -->
-          <div v-if="busy && percent > 0" class="upd-bar mt-3">
-            <div class="upd-bar-fill" :style="{ width: percent + '%' }" />
+          <div v-if="busy" class="upd-bar mt-3">
+            <div
+              class="upd-bar-fill"
+              :class="{ 'is-indeterminate': !percent }"
+              :style="percent ? { width: percent + '%' } : undefined"
+            />
+          </div>
+          <div v-if="busy" class="upd-meta mt-1.5">
+            <span>{{ sizeText }}</span>
+            <span v-if="percent">{{ percent }}%</span>
           </div>
 
           <button
@@ -34,6 +42,13 @@
             @click="onAction"
           >
             {{ actionText }}
+          </button>
+          <button
+            v-if="updateState.phase === 'error'"
+            class="btn-ghost w-full mt-2 !h-9 !text-[12.5px]"
+            @click="openRelease"
+          >
+            用浏览器下载（走系统网络，最稳）
           </button>
         </div>
       </div>
@@ -59,6 +74,14 @@ let timer: ReturnType<typeof setTimeout> | null = null
 
 const busy = computed(() => isUpdating())
 const percent = computed(() => updateState.percent)
+
+const mb = (n: number) => (n / 1048576).toFixed(1)
+const sizeText = computed(() => {
+  const { received, total } = updateState
+  if (!received && !total) return '正在连接下载通道…'
+  if (total) return `${mb(received)} MB / ${mb(total)} MB`
+  return `已下载 ${mb(received)} MB`
+})
 
 const title = computed(() => {
   if (updateState.phase === 'error') return '更新失败'
@@ -96,6 +119,20 @@ const onAction = async () => {
   }
   await refreshUpdate()
   if (updateState.phase === 'available') await startUpdate()
+}
+
+/** 兜底出口：直接开浏览器到 Release 页，系统浏览器走系统网络，不受应用内下载器影响 */
+const openRelease = async () => {
+  const ver = updateState.latest?.version
+  const target = ver
+    ? `https://github.com/zzgpy1/diantai/releases/tag/v${ver}`
+    : 'https://github.com/zzgpy1/diantai/releases/latest'
+  try {
+    if (window.electronAPI?.openExternal) await window.electronAPI.openExternal(target)
+    else window.open(target, '_blank', 'noopener')
+  } catch {
+    window.open(target, '_blank', 'noopener')
+  }
 }
 
 // 一出现新版本就弹，已忽略过的版本不再打扰
@@ -159,5 +196,24 @@ onUnmounted(() => {
   border-radius: 999px;
   background: var(--brand);
   transition: width 0.3s ease;
+}
+/* 拿不到总长度时（分块传输）做一条来回滚动的指示条，别让界面看起来像卡死 */
+.upd-bar-fill.is-indeterminate {
+  width: 40%;
+  animation: upd-slide 1.1s ease-in-out infinite;
+}
+@keyframes upd-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+.upd-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--t3, #9ca3af);
 }
 </style>
