@@ -68,6 +68,16 @@ export function probeAudioUrl(url: string, timeout = PROBE_TIMEOUT): Promise<boo
     el.preload = 'metadata'
     el.muted = true
     el.volume = 0
+    el.setAttribute('x5-playsinline', '')
+    // 必须挂进文档：部分内核对游离的媒体元素不做加载调度，事件永远不来，
+    // 12 秒一到就判死——好台就是这么被误判收起来的。和播放器一样用屏幕外 1px。
+    el.style.cssText =
+      'position:fixed;left:-9999px;bottom:0;width:1px;height:1px;opacity:0.01;pointer-events:none;'
+    try {
+      document.body.appendChild(el)
+    } catch {
+      /* 文档还没 body 时忽略，退化成游离元素 */
+    }
 
     let settled = false
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -80,6 +90,11 @@ export function probeAudioUrl(url: string, timeout = PROBE_TIMEOUT): Promise<boo
         el.load()
       } catch {
         /* 忽略释放时的异常 */
+      }
+      try {
+        el.remove()
+      } catch {
+        /* 忽略移除异常 */
       }
     }
 

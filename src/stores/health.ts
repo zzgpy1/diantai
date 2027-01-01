@@ -28,8 +28,9 @@ const KEY = 'radio_health_v2'
 const OK_TTL = 24 * 3600 * 1000
 /** 判死的台每 30 分钟给一次复活机会，探到能播就立刻回到列表 */
 const DEAD_TTL = 30 * 60 * 1000
-/** 连续判死几次才算死透：1 次就藏，靠整批/比例熔断兜底误判 */
-const CONFIRM = 1
+/** 连续判死几次才算死透：2 次。1 次就藏的话，源站抖一下、同 IP 连接被限，
+ *  本来能播的台就被收起来了——用户反映的「正常台被藏」就是这类误判。 */
+const CONFIRM = 2
 const CONCURRENCY = 4
 const TIMEOUT = 8000
 /** 一轮里连续这么多条全死，就当本机网络出问题 */
@@ -152,6 +153,14 @@ async function sweep(list: RadioStation[], opts: { force?: boolean } = {}) {
   let deadStreak = 0
   let suspect = false
   let cursor = 0
+  /** 正在播的那台——探测会另开一条连接，很多 Icecast 限制单 IP 连接数，会被判死 */
+  let playingUUID = ''
+  try {
+    const { usePlayerStore } = await import('./player')
+    playingUUID = usePlayerStore().currentStation?.stationuuid || ''
+  } catch {
+    /* 还没初始化播放器就跳过这层保护 */
+  }
   /** 本轮判死前的原状态，用于熔断回滚 */
   const snapshot: Record<string, HealthRec | undefined> = {}
   const roundDead: string[] = []
@@ -169,6 +178,8 @@ async function sweep(list: RadioStation[], opts: { force?: boolean } = {}) {
     const worker = async () => {
       while (cursor < queue.length) {
         const station = queue[cursor++]
+        // 用户正在听的这台不探，免得同 IP 第二条连接被源站拒掉、把好台判死
+        if (playingUUID && station.stationuuid === playingUUID) continue
         // 页面在后台就等着，别偷偷耗流量
         while (typeof document !== 'undefined' && document.hidden) {
           await sleep(1200)
