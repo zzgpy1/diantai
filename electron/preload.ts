@@ -18,5 +18,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onUpdateNotAvailable: (cb: Listener) => on('update-not-available', cb),
   onUpdateProgress: (cb: Listener) => on('update-progress', cb),
   onUpdateError: (cb: Listener) => on('update-error', cb),
-  fetchLatestRelease: () => ipcRenderer.invoke('fetch-latest-release')
+  fetchLatestRelease: () => ipcRenderer.invoke('fetch-latest-release'),
+  downloadUpdate: (urls: string[], fileName: string) =>
+    ipcRenderer.invoke('download-update', urls, fileName),
+  installDownloaded: (filePath: string) => ipcRenderer.invoke('install-downloaded', filePath)
 })

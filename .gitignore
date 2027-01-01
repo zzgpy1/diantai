@@ -45,3 +45,6 @@ coverage/
 *.tmp
 *.temp
 .cache/
+
+electron-build/
+resources/icon-master-*.png

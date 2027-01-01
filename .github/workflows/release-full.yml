@@ -188,6 +188,15 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
+      - name: Allow in-app APK install
+        run: |
+          MF=android/app/src/main/AndroidManifest.xml
+          if ! grep -q REQUEST_INSTALL_PACKAGES "$MF"; then
+            sed -i 's#</manifest>#    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>#' "$MF"
+          fi
+          grep -n "REQUEST_INSTALL_PACKAGES" "$MF" || exit 1
+          echo "✅ 已允许应用内安装 APK"
+
       - name: Decode keystore
         run: |
           mkdir -p android/app

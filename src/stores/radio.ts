@@ -571,6 +571,8 @@ export const useRadioStore = defineStore('radio', () => {
     healthTotal: computed(() => healthStore.roundTotal.value),
     healthAborted: computed(() => healthStore.abortedByNetwork.value),
     recheckStation: (station: RadioStation) => healthStore.recheck(station),
+    // 会给任意一批台排一次后台巡检（全球分片加载后调它，境外台也能自动隐藏/恢复）
+    sweepStations: (list: RadioStation[]) => healthStore.sweep(list),
     probeMap,
     probing,
     probeList,

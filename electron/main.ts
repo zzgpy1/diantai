@@ -1,7 +1,8 @@
 import { app, BrowserWindow, ipcMain, shell } from 'electron'
-import { autoUpdater } from 'electron-updater'
 import * as path from 'path'
 import * as url from 'url'
+import * as fs from 'fs'
+import { spawn } from 'child_process'
 import https from 'https'
 import http from 'http'
 
@@ -83,6 +84,125 @@ function getJSON(target: string, timeoutMs = 12000): Promise<any> {
   })
 }
 
+/** 下载一个文件到 dest，边下边回报百分比；成功（拿到足够字节）返回 true */
+function downloadOnce(
+  target: string,
+  dest: string,
+  onProgress: (pct: number) => void,
+  redirectLeft = 5
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    let settled = false
+    const finish = (ok: boolean) => {
+      if (settled) return
+      settled = true
+      resolve(ok)
+    }
+    let mod: typeof https | typeof http
+    try {
+      mod = new URL(target).protocol === 'https:' ? https : http
+    } catch {
+      finish(false)
+      return
+    }
+    const req = mod.get(
+      target,
+      { headers: { 'User-Agent': UA, Accept: '*/*' } },
+      (res) => {
+        const code = res.statusCode || 0
+        if (
+          [301, 302, 303, 307, 308].includes(code) &&
+          res.headers.location &&
+          redirectLeft > 0
+        ) {
+          res.resume()
+          const next = res.headers.location.startsWith('http')
+            ? res.headers.location
+            : new URL(res.headers.location, target).toString()
+          downloadOnce(next, dest, onProgress, redirectLeft - 1).then(finish)
+          return
+        }
+        if (code !== 200 && code !== 206) {
+          console.warn(`[更新] 下载 ${target} 返回 ${code}`)
+          res.resume()
+          finish(false)
+          return
+        }
+        const total = Number(res.headers['content-length'] || 0)
+        let got = 0
+        let lastTick = Date.now()
+        const ws = fs.createWriteStream(dest)
+        const abort = (why: string) => {
+          console.warn(`[更新] 下载中断: ${why}`)
+          res.destroy()
+          ws.destroy()
+          try {
+            fs.unlinkSync(dest)
+          } catch {
+            /* ignore */
+          }
+          finish(false)
+        }
+        res.on('data', (chunk: Buffer) => {
+          got += chunk.length
+          lastTick = Date.now()
+          if (total) onProgress(Math.min(99, Math.round((got * 100) / total)))
+        })
+        res.on('error', (e) => abort(e.message))
+        ws.on('error', (e) => abort(e.message))
+        ws.on('finish', () => {
+          ws.close(() => {
+            // 完整下载且体积正常才算成功（安装包至少几 MB）
+            finish(got > 1024 * 1024)
+          })
+        })
+        res.pipe(ws)
+        // 30 秒没新数据就当这个通道坏了，换下一个
+        const watchdog = setInterval(() => {
+          if (Date.now() - lastTick > 30000) {
+            clearInterval(watchdog)
+            abort('30 秒无数据')
+          }
+          if (settled) clearInterval(watchdog)
+        }, 3000)
+      }
+    )
+    req.setTimeout(20000, () => {
+      console.warn(`[更新] 连接超时 ${target}`)
+      req.destroy()
+      finish(false)
+    })
+    req.on('error', (e) => {
+      console.warn(`[更新] 请求失败 ${target}: ${e.message}`)
+      finish(false)
+    })
+  })
+}
+
+/** 逐个候选通道试下载，成功返回落盘路径 */
+async function downloadFromMirrors(urls: string[], fileName: string): Promise<string | null> {
+  if (!Array.isArray(urls) || !urls.length) return null
+  const safeName = path.basename(fileName || 'update.exe').replace(/[\\/:*?"<>|]/g, '_')
+  const dest = path.join(app.getPath('temp'), safeName)
+  for (const target of urls) {
+    console.log('[更新] 尝试下载通道:', target)
+    try {
+      const ok = await downloadOnce(target, dest, (pct) => {
+        mainWindow?.webContents.send('update-progress', { percent: pct })
+      })
+      if (ok) {
+        const size = fs.statSync(dest).size
+        console.log(`[更新] 下载完成 ${dest} (${(size / 1048576).toFixed(1)}MB)`)
+        return dest
+      }
+    } catch (e) {
+      console.warn('[更新] 该通道失败:', (e as Error)?.message)
+    }
+  }
+  console.warn('[更新] 所有通道均失败')
+  return null
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1200,
@@ -122,58 +242,12 @@ function createWindow() {
   mainWindow.on('closed', () => {
     mainWindow = null
   })
-
-  setupAutoUpdater()
-}
-
-/** 自动更新：每一步都写日志并投递给渲染进程，避免静默失败 */
-function setupAutoUpdater() {
-  autoUpdater.logger = console
-  autoUpdater.autoDownload = true
-  autoUpdater.autoInstallOnAppQuit = true
-
-  autoUpdater.on('checking-for-update', () => console.log('[更新] 正在检查更新…'))
-  autoUpdater.on('update-available', (info) => {
-    console.log('[更新] 发现新版本:', info.version)
-    mainWindow?.webContents.send('update-available', { version: info.version })
-  })
-  autoUpdater.on('update-not-available', (info) => {
-    console.log('[更新] 已是最新版本:', info.version)
-    mainWindow?.webContents.send('update-not-available', { version: info.version })
-  })
-  autoUpdater.on('download-progress', (p) => {
-    mainWindow?.webContents.send('update-progress', { percent: Math.round(p.percent) })
-  })
-  autoUpdater.on('update-downloaded', (info) => {
-    console.log('[更新] 下载完成:', info.version)
-    mainWindow?.webContents.send('update-downloaded', { version: info.version })
-  })
-  autoUpdater.on('error', (err) => {
-    console.error('[更新] 自动更新出错:', err?.message)
-    mainWindow?.webContents.send('update-error', { message: err?.message || String(err) })
-  })
-
-  autoUpdater.checkForUpdates().catch((e) => {
-    console.warn('[更新] 首次检查失败:', e?.message)
-  })
-
-  // 每 6 小时复查一次，别只靠启动那一次
-  setInterval(
-    () => {
-      autoUpdater.checkForUpdates().catch(() => {})
-    },
-    6 * 60 * 60 * 1000
-  )
 }
 
 app.whenReady().then(createWindow)
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
-})
-
-ipcMain.handle('install-update', () => {
-  autoUpdater.quitAndInstall()
 })
 
 ipcMain.handle('get-version', () => app.getVersion())
@@ -195,4 +269,30 @@ ipcMain.handle('fetch-latest-release', async () => {
   }
   console.warn('[更新] 所有源均失败')
   return null
+})
+
+// ✅ IPC：应用内下载更新包（主进程下载，不受渲染层跨域/代理影响）
+ipcMain.handle('download-update', async (_e, urls: string[], fileName: string) => {
+  return downloadFromMirrors(urls, fileName)
+})
+
+// ✅ IPC：跑刚下好的安装包，然后自己退出，避免安装时文件被占用
+ipcMain.handle('install-downloaded', async (_e, filePath: string) => {
+  try {
+    if (!filePath || !fs.existsSync(filePath)) return false
+    const ext = path.extname(filePath).toLowerCase()
+    if (ext !== '.exe') return false
+    const child = spawn(filePath, [], { detached: true, stdio: 'ignore' })
+    child.unref()
+    setTimeout(() => app.quit(), 900)
+    return true
+  } catch (e) {
+    console.error('[更新] 启动安装包失败:', (e as Error)?.message)
+    return false
+  }
+})
+
+// 兼容旧调用：老前端只会调 installUpdate（此时没下过包，指个路）
+ipcMain.handle('install-update', async () => {
+  await shell.openExternal(`https://github.com/${REPO}/releases/latest`)
 })

@@ -18,6 +18,55 @@ const GH_API = `https://api.github.com/repos/${REPO}/releases/latest`
 const MIRROR_API = `https://gh-proxy.19860519.xyz/https://api.github.com/repos/${REPO}/releases/latest`
 const API_URLS = [GH_API, MIRROR_API]
 
+/**
+ * Release 资产下载的中转前缀（顺序即优先级）。
+ * GitHub 直链在国内常常连不上，走这些中转就不用开代理。
+ * 留空字符串 = 直连，放在最后兜底。
+ */
+export const GH_MIRRORS = [
+  'https://gh-proxy.com/',
+  'https://ghproxy.net/',
+  'https://gh-proxy.19860519.xyz/',
+  ''
+]
+
+/** 把一个 GitHub 直链展开成「各中转 + 直连」的候选列表（去重，保持顺序） */
+export const mirrorUrls = (raw?: string): string[] => {
+  if (!raw) return []
+  const out: string[] = []
+  for (const prefix of GH_MIRRORS) {
+    const u = prefix ? `${prefix}${raw}` : raw
+    if (!out.includes(u)) out.push(u)
+  }
+  return out
+}
+
+/** 挨个试，返回第一个能拿到 200/206 的地址；全不通返回 null */
+export const pickReachable = async (raw?: string, timeoutMs = 8000): Promise<string | null> => {
+  const list = mirrorUrls(raw)
+  for (const u of list) {
+    try {
+      const ctrl = new AbortController()
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs)
+      const res = await fetch(u, {
+        method: 'GET',
+        headers: { Range: 'bytes=0-1023', 'User-Agent': `${REPO}/${pkg.version}` },
+        signal: ctrl.signal
+      })
+      clearTimeout(timer)
+      if (res.ok || res.status === 206) {
+        res.body?.cancel?.()
+        console.log('[更新] 可用下载通道:', u)
+        return u
+      }
+      console.warn(`[更新] 通道不可用 ${res.status}:`, u)
+    } catch (e) {
+      console.warn('[更新] 通道探测失败:', u, (e as Error)?.message)
+    }
+  }
+  return null
+}
+
 export const getCurrentVersion = (): string => pkg.version
 
 const toReleaseInfo = (data: any): ReleaseInfo | null => {

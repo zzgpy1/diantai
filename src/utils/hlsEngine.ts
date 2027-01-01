@@ -37,20 +37,21 @@ export function attachHls(audioEl: HTMLAudioElement, url: string, hooks: HlsHook
   detachHls()
 
   const hls = new Hls({
-    // 电台是纯音频，缓冲压小一点，起播更快
-    maxBufferLength: 12,
-    maxMaxBufferLength: 24,
-    liveSyncDurationCount: 2,
-    manifestLoadingTimeOut: 12000,
-    manifestLoadingMaxRetry: 2,
-    fragLoadingTimeOut: 15000,
-    fragLoadingMaxRetry: 3,
+    // 境外台链路远，缓冲必须留厚一点。
+    // 之前压到 12 秒是为了国内台起播快，结果国外台一抖就见底、听几秒停几秒。
+    maxBufferLength: 30,
+    maxMaxBufferLength: 90,
+    liveSyncDurationCount: 3,
+    manifestLoadingTimeOut: 15000,
+    manifestLoadingMaxRetry: 3,
+    fragLoadingTimeOut: 20000,
+    fragLoadingMaxRetry: 4,
     enableWorker: true,
     lowLatencyMode: false,
     // 手机后台/锁屏时内存吃紧，MSE 的 SourceBuffer 会被系统回收导致静默停播。
     // 关掉回看缓冲、限制总缓冲体积，能明显少掉这类「锁屏一会儿就没声」的情况。
     backBufferLength: 0,
-    maxBufferSize: 6 * 1000 * 1000
+    maxBufferSize: 12 * 1000 * 1000
   })
 
   hls.on(Hls.Events.MANIFEST_PARSED, () => {

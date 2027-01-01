@@ -112,17 +112,25 @@
               <span class="text-[13px] t2 tnum">v{{ appVersion }}</span>
             </div>
             <div class="set-row">
-              <div>
+              <div class="min-w-0">
                 <h3 class="set-title">检查更新</h3>
                 <p class="set-sub">{{ updateHint }}</p>
+                <div v-if="updating" class="mt-2 w-40 max-w-full">
+                  <div class="h-1 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/15">
+                    <div
+                      class="h-full rounded-full transition-all duration-300"
+                      :style="{ width: pct + '%', background: 'var(--brand)' }"
+                    />
+                  </div>
+                </div>
               </div>
               <button
-                class="btn-ghost !h-9 !px-4 !text-[12.5px]"
-                :disabled="checking"
-                @click="onCheckUpdate"
+                class="btn-ghost !h-9 shrink-0 !px-4 !text-[12.5px]"
+                :disabled="busy"
+                @click="onUpdateClick"
               >
-                <ArrowPathIcon v-if="checking" class="w-[15px] h-[15px] animate-spin" />
-                {{ checking ? '检查中' : latest ? '立即更新' : '检查' }}
+                <ArrowPathIcon v-if="busy" class="w-[15px] h-[15px] animate-spin" />
+                {{ updateBtnText }}
               </button>
             </div>
             <div class="set-row">
@@ -173,10 +181,11 @@ import {
 import pkg from '@/../package.json'
 import { platform } from '@/utils/platform'
 import {
-  checkForUpdate,
-  openDownload,
-  type ReleaseInfo
-} from '@/services/versionCheck'
+  updateState,
+  refreshUpdate,
+  startUpdate,
+  isUpdating
+} from '@/services/appUpdater'
 import { useToastStore } from '@/stores/toast'
 
 const { locale } = useI18n()
@@ -189,41 +198,65 @@ const autoPlayNext = ref(settingsStore.autoPlayNext)
 const appVersion = pkg.version
 const currentYear = new Date().getFullYear()
 
-// ---- 检查更新 ----
+// ---- 检查更新（三端统一走 appUpdater）----
 const toastStore = useToastStore()
-const checking = ref(false)
-const latest = ref<ReleaseInfo | null>(null)
-const updateHint = ref('手动检查是否有新版本')
+const checking = computed(() => updateState.phase === 'checking')
+const updating = computed(() => isUpdating())
+const busy = computed(() => checking.value || updating.value)
+const pct = computed(() => updateState.percent)
+const updateHint = computed(() => {
+  switch (updateState.phase) {
+    case 'checking':
+      return '正在检查更新…'
+    case 'available':
+      return `发现新版本 v${updateState.latest?.version}，点右边直接装`
+    case 'downloading':
+      return updateState.percent
+        ? `正在下载 ${updateState.percent}%`
+        : '正在下载，请稍候…'
+    case 'installing':
+      return updateState.message || '正在打开安装程序…'
+    case 'latest':
+      return `已是最新版本 v${updateState.current}`
+    case 'error':
+      return updateState.message || '检查失败，请稍后重试'
+    default:
+      return '应用内直接下载并安装，不用再去网页翻 Release'
+  }
+})
+const updateBtnText = computed(() => {
+  switch (updateState.phase) {
+    case 'checking':
+      return '检查中'
+    case 'downloading':
+      return '下载中'
+    case 'installing':
+      return '安装中'
+    case 'available':
+      return '立即更新'
+    default:
+      return '检查'
+  }
+})
 
-const onCheckUpdate = async () => {
-  // 已确认有新版本：这一下就是去更新
-  if (latest.value) {
-    if (platform.isDesktop() && window.electronAPI) {
-      await window.electronAPI.installUpdate()
-      return
+const onUpdateClick = async () => {
+  if (busy.value) return
+  if (updateState.phase === 'available' || updateState.phase === 'downloaded') {
+    const ok = await startUpdate()
+    if (ok && updateState.phase === 'installing') {
+      toastStore.showInfo('安装包已就绪，按提示完成安装即可')
     }
-    await openDownload(latest.value)
-    toastStore.showInfo('已打开下载页，下载完成后覆盖安装即可')
     return
   }
-  checking.value = true
-  try {
-    const r = await checkForUpdate()
-    if (r.error) {
-      updateHint.value = r.error
-      toastStore.showError(r.error)
-      return
-    }
-    if (r.hasUpdate && r.latest) {
-      latest.value = r.latest
-      updateHint.value = `发现新版本 v${r.latest.version}`
-      toastStore.showInfo(`发现新版本 v${r.latest.version}`)
-    } else {
-      updateHint.value = `已是最新版本 v${r.current}`
-      toastStore.showInfo('当前已是最新版本')
-    }
-  } finally {
-    checking.value = false
+  const st = await refreshUpdate()
+  if (st.phase === 'error') {
+    toastStore.showError(st.message)
+    return
+  }
+  if (st.phase === 'available') {
+    toastStore.showInfo(`发现新版本 v${st.latest?.version}`)
+  } else if (st.phase === 'latest') {
+    toastStore.showInfo('当前已是最新版本')
   }
 }
 

@@ -215,29 +215,56 @@ export const usePlayerStore = defineStore('player', () => {
         // 不在 pause 里清意图，留给 visibilitychange / pageshow 去补起播。
       })
 
+      // 缓冲看门狗：waiting 后 10 秒还没恢复，说明这条流多半已经断了，重连一次
+      let bufferGuard: ReturnType<typeof setTimeout> | null = null
+      const clearBufferGuard = () => {
+        if (bufferGuard) {
+          clearTimeout(bufferGuard)
+          bufferGuard = null
+        }
+      }
+
       audio.value.addEventListener('waiting', () => {
         isBuffering.value = true
+        clearBufferGuard()
+        bufferGuard = setTimeout(() => {
+          bufferGuard = null
+          const el = audio.value
+          if (!el || !currentStation.value || !desiredPlaying || !isBuffering.value) return
+          console.warn('缓冲超过 10 秒仍未恢复，重连当前流')
+          if (hasActiveHls()) {
+            resumeHls()
+          } else {
+            el.load()
+          }
+          el.play().catch(() => {})
+        }, 10000)
       })
 
       // 直播流卡住时浏览器不会触发 error，只会静默停止推进。
       // 带 8 秒节流，避免源本身有问题时无限重载。
       audio.value.addEventListener('stalled', () => {
-        if (!audio.value || !currentStation.value) return
+        const el = audio.value
+        if (!el || !currentStation.value) return
         const now = Date.now()
         if (now - lastStallReloadAt < 8000) return
         lastStallReloadAt = now
         console.warn('音频加载停滞，尝试恢复')
         if (hasActiveHls()) {
-          // MSE 场景下调 el.load() 会把 SourceBuffer 拆掉，反而把 hls.js 弄死
           resumeHls()
-        } else {
-          audio.value.load()
+          if (desiredPlaying) el.play().catch(() => {})
+          return
         }
-        if (desiredPlaying) audio.value.play().catch(() => {})
+        if (desiredPlaying) el.play().catch(() => {})
+        // 手上还有没播完的缓冲就别 load()——那会把已缓存的音频整段丢掉，从头再等一遍
+        const b = el.buffered
+        const ahead = b.length > 0 ? b.end(b.length - 1) - el.currentTime : 0
+        if (ahead < 0.5) el.load()
       })
 
       audio.value.addEventListener('canplay', () => {
         isBuffering.value = false
+        clearBufferGuard()
       })
 
       audio.value.addEventListener('ended', () => {
@@ -288,6 +315,25 @@ export const usePlayerStore = defineStore('player', () => {
       })
     }
   }
+
+  // 直播流「连上了但缓冲还没攒够」时直接 play()，浏览器会立刻进入 waiting，
+  // 表现就是播一秒停三秒。先等 canplay / 有可用缓冲再起播，一次喂饱。
+  const waitForReady = (el: HTMLAudioElement, timeout = 6000): Promise<void> =>
+    new Promise<void>(resolve => {
+      if (el.readyState >= 3) return resolve()
+      let done = false
+      const finish = () => {
+        if (done) return
+        done = true
+        clearTimeout(timer)
+        el.removeEventListener('canplay', finish)
+        el.removeEventListener('loadeddata', finish)
+        resolve()
+      }
+      const timer = setTimeout(finish, timeout)
+      el.addEventListener('canplay', finish)
+      el.addEventListener('loadeddata', finish)
+    })
 
   // 直播流的首次 play() 常因流未就绪直接失败，做退避重试，最多 2 次
   const playStation = async (station: RadioStation, retryCount = 0): Promise<void> => {
@@ -349,6 +395,7 @@ export const usePlayerStore = defineStore('player', () => {
       } else {
         audioEl.src = firstUrl
         audioEl.load()
+        await waitForReady(audioEl)
         playPromise = audioEl.play()
         await playPromise
       }

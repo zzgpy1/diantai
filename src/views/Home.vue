@@ -151,7 +151,7 @@
             <div class="min-w-0">
               <h2 class="title-lg truncate">{{ listTitle }}</h2>
               <p class="text-[12px] t3 mt-[1px] tnum">
-                {{ listCount }} 个电台
+                {{ listCount }}{{ isGlobalOverview ? ' 个国家和地区' : ' 个电台' }}
                 <span v-if="countryLoadingNow && currentCountry" class="opacity-70"> · 正在加载该国全部台…</span>
               </p>
             </div>
@@ -161,25 +161,60 @@
             </button>
           </div>
 
-          <div v-if="listCount === 0" class="card p-10 text-center">
-            <SignalSlashIcon class="w-8 h-8 mx-auto mb-2 t3" />
-            <p class="text-[13px] t3">这个筛选下暂时没有电台</p>
-          </div>
+          <!-- 全球模式默认：点「全球」直接把各国频道分组铺开，不用先点国家 -->
+          <template v-if="isGlobalOverview">
+            <div v-if="countryGroups.length === 0" class="card p-10 text-center">
+              <SignalSlashIcon class="w-8 h-8 mx-auto mb-2 t3" />
+              <p class="text-[13px] t3">暂时没有可用的境外频道</p>
+            </div>
 
-          <div v-else class="grid gap-2.5 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 items-start">
-            <StationCard
-              v-for="station in visibleList"
-              :key="station.stationuuid"
-              :station="station"
-            />
-          </div>
+            <div v-else class="space-y-5">
+              <section v-for="g in visibleGroups" :key="g.code">
+                <div class="mb-2 flex items-center justify-between gap-2">
+                  <h3 class="group-title min-w-0 truncate">
+                    {{ g.label }}
+                    <span class="group-count tnum">{{ g.count }} 个</span>
+                  </h3>
+                  <button class="group-more shrink-0" @click="jumpCountry(g.code)">查看全部</button>
+                </div>
+                <div class="grid items-start gap-2.5 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                  <StationCard
+                    v-for="station in g.stations"
+                    :key="station.stationuuid"
+                    :station="station"
+                  />
+                </div>
+              </section>
+            </div>
 
-          <!-- 分批渲染：一次只挂 40 张卡，手机端不至于一开页就压满 DOM -->
-          <div v-if="hasMore" class="mt-3">
-            <button class="btn-ghost w-full !h-11" @click="loadMore">
-              再看 {{ restCount > PAGE_SIZE ? PAGE_SIZE : restCount }} 个 · 还剩 {{ restCount }} 个
-            </button>
-          </div>
+            <div v-if="groupRestCount > 0" class="mt-4">
+              <button class="btn-ghost w-full !h-11" @click="loadMoreGroups">
+                再看 {{ groupRestCount > GROUP_BATCH ? GROUP_BATCH : groupRestCount }} 个国家 · 还剩 {{ groupRestCount }} 个
+              </button>
+            </div>
+          </template>
+
+          <template v-else>
+            <div v-if="listCount === 0" class="card p-10 text-center">
+              <SignalSlashIcon class="w-8 h-8 mx-auto mb-2 t3" />
+              <p class="text-[13px] t3">这个筛选下暂时没有电台</p>
+            </div>
+
+            <div v-else class="grid gap-2.5 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 items-start">
+              <StationCard
+                v-for="station in visibleList"
+                :key="station.stationuuid"
+                :station="station"
+              />
+            </div>
+
+            <!-- 分批渲染：一次只挂 40 张卡，手机端不至于一开页就压满 DOM -->
+            <div v-if="hasMore" class="mt-3">
+              <button class="btn-ghost w-full !h-11" @click="loadMore">
+                再看 {{ restCount > PAGE_SIZE ? PAGE_SIZE : restCount }} 个 · 还剩 {{ restCount }} 个
+              </button>
+            </div>
+          </template>
         </section>
       </template>
     </div>
@@ -309,10 +344,58 @@ const selectCountry = async (code: string) => {
     const list = await radioStore.loadCountryStations(target)
     if (list && list.length && currentCountry.value === target) {
       countryFull.value = { ...countryFull.value, [target]: list }
+      // 分片里的台首次进列表，排一次后台巡检，坏的自动收起、恢复的自动回来
+      void radioStore.sweepStations(list)
     }
   } finally {
     countryLoadingNow.value = false
   }
+}
+
+// ---------- 全球模式默认视图：按国家分组直接铺开 ----------
+// 以前切到全球只有一排国家 pill，列表还得点某个国家才出来，
+// 现在默认就把各国频道分组平铺，点国家只是「只看这一国」。
+const GROUP_PER_COUNTRY = 6
+const GROUP_BATCH = 8
+const groupVisibleCount = ref(GROUP_BATCH)
+
+const isGlobalOverview = computed(
+  () =>
+    radioStore.appMode === 'global' &&
+    !currentCountry.value &&
+    !currentCategory.value &&
+    !currentProvince.value
+)
+
+const countryGroups = computed(() => {
+  if (!isGlobalOverview.value) return [] as { code: string; label: string; count: number; stations: RadioStation[] }[]
+  const hidden = radioStore.hiddenUUIDs
+  const out: { code: string; label: string; count: number; stations: RadioStation[] }[] = []
+  for (const c of countryList.value) {
+    if (!c.value) continue
+    let list = stationsOfCountry(c.value)
+    if (!radioStore.showHidden && hidden.size) list = list.filter(s => !hidden.has(s.stationuuid))
+    if (!list.length) continue
+    out.push({
+      code: c.value,
+      label: c.label,
+      count: c.count || list.length,
+      stations: list.slice(0, GROUP_PER_COUNTRY)
+    })
+  }
+  return out
+})
+
+const visibleGroups = computed(() => countryGroups.value.slice(0, groupVisibleCount.value))
+const groupRestCount = computed(() => Math.max(0, countryGroups.value.length - groupVisibleCount.value))
+const loadMoreGroups = () => {
+  groupVisibleCount.value += GROUP_BATCH
+}
+
+const jumpCountry = async (code: string) => {
+  groupVisibleCount.value = GROUP_BATCH
+  await selectCountry(code)
+  if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
 const switchMode = async (mode: 'cn' | 'global') => {
@@ -339,7 +422,13 @@ const anyRefreshing = computed(
   () => chinaLoading.value || categoryLoading.value || provinceLoading.value
 )
 
-const totalCount = computed(() => chinaStations.value.length)
+const totalCount = computed(() => {
+  if (radioStore.appMode !== 'global') return chinaStations.value.length
+  // 全球模式：顶栏报的是「全部收录台数」，不是首屏这一屏的条数
+  const overseas = countryIndex.reduce((n, c) => n + c.count, 0)
+  const home = chinaStations.value.filter(s => s.countrycode === 'CN').length
+  return overseas + home
+})
 
 // 当前该显示哪一份列表
 // https 网页里播不了 http 流，渲染层再保险一次（分片数据是从 JSON 来的，没走 store 的过滤）
@@ -414,7 +503,9 @@ const recheckHidden = async () => {
   }
 }
 
-const listCount = computed(() => currentList.value.length)
+const listCount = computed(() =>
+  isGlobalOverview.value ? countryGroups.value.length : currentList.value.length
+)
 
 // 分批渲染：一次挂 40 张卡，别让 271 张卡一开页就压满 DOM（手机端会明显卡）
 const PAGE_SIZE = 40
@@ -433,6 +524,7 @@ const listTitle = computed(() => {
   if (currentCategory.value) return getCategoryLabel(currentCategory.value)
   if (currentProvince.value) return getProvinceLabel(currentProvince.value)
   if (currentCountry.value) return getCountryLabel(currentCountry.value)
+  if (isGlobalOverview.value) return '按国家浏览'
   return radioStore.appMode === 'global' ? '全球频道' : '全部频道'
 })
 
@@ -612,6 +704,35 @@ onMounted(initData)
   background: rgba(255, 255, 255, 0.2);
   color: #fff;
   flex-shrink: 0;
+}
+
+/* 按国家分组：组名 + 台数 + 「查看全部」 */
+.group-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.01em;
+}
+.group-count {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+  opacity: 0.85;
+}
+.group-more {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 550;
+  color: #0a84ff;
+  background: transparent;
+  border: 1px solid var(--line);
+  transition: all 0.16s ease;
+}
+.group-more:hover {
+  border-color: rgba(10, 132, 255, 0.25);
+  background: rgba(10, 132, 255, 0.06);
 }
 
 .filters {
