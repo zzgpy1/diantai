@@ -68,6 +68,19 @@ function getJSON(target: string, timeoutMs = 12000): Promise<any> {
   })
 }
 
+/** 校验是不是一个 Windows 可执行文件（PE 文件头 "MZ"），防止拿半截文件去跑 */
+function looksLikeExe(file: string): boolean {
+  try {
+    const fd = fs.openSync(file, 'r')
+    const buf = Buffer.alloc(2)
+    fs.readSync(fd, buf, 0, 2, 0)
+    fs.closeSync(fd)
+    return buf[0] === 0x4d && buf[1] === 0x5a
+  } catch {
+    return false
+  }
+}
+
 /**
  * 下载一个文件到 dest，边下边回报百分比；成功（拿到足够字节）返回 true。
  * 用 Electron 的 net 模块而不是 Node 的 https：
@@ -146,13 +159,28 @@ function downloadOnce(
       })
       res.on('end', () => {
         lastTick = Date.now()
-        ws?.end()
-        ws?.on('close', () => {
-          // 完整下载且体积正常才算成功（安装包至少几 MB）
-          const ok = got > 1024 * 1024
-          if (!ok) cleanupFile()
+        if (!ws) return finish(false)
+        ws.on('close', () => {
+          // 严格校验：有总长就必须一字不差地收齐，且文件头得是 PE（MZ），
+          // 否则「通道半路断开但已收 1MB」也会被当成成功，装残缺包必崩。
+          const sizeOk = total
+            ? Math.abs(got - total) <= 1024
+            : got >= 8 * 1048576
+          const ok = sizeOk && looksLikeExe(dest)
+          if (!ok) {
+            console.warn(
+              `[更新] 完整性校验失败 got=${got} total=${total} pe=${looksLikeExe(dest)}`
+            )
+            cleanupFile()
+          }
           finish(ok)
         })
+        ws.end()
+      })
+      res.on('aborted', () => {
+        console.warn('[更新] 连接被中途掐断')
+        cleanupFile()
+        finish(false)
       })
       res.on('error', (e: Error) => {
         console.warn('[更新] 响应出错:', e?.message)
@@ -296,10 +324,27 @@ ipcMain.handle('install-downloaded', async (_e, filePath: string) => {
     if (!filePath || !fs.existsSync(filePath)) return false
     const ext = path.extname(filePath).toLowerCase()
     if (ext !== '.exe') return false
+    // 装半截包必然崩，动手前再校验一次
+    if (!looksLikeExe(filePath)) {
+      console.warn('[更新] 安装包不是有效 PE，拒绝执行')
+      return false
+    }
 
-    // 用一个游离的 cmd 等着我们退出，然后再启动安装包（detached 后父进程退出也不受影响）
-    const cmd = `timeout /t 3 /nobreak >nul & start "" "${filePath}"`
-    spawn('cmd.exe', ['/c', cmd], {
+    // 关键：不能用 cmd /c start —— detached 会强制新建控制台，windowsHide 压不住，
+    // 用户就会看到「黑窗口一闪」甚至以为崩溃。
+    // 改成写一个临时 VBS，让 wscript.exe 等我们退出后再拉起安装包，全程无窗口。
+    const vbs = path.join(app.getPath('temp'), 'diantai-run-setup.vbs')
+    const body = [
+      'Set sh = CreateObject("WScript.Shell")',
+      'WScript.Sleep 2500',
+      `sh.Run """${filePath.replace(/"/g, '""')}""", 1, False`
+    ].join('\r\n')
+    fs.writeFileSync(
+      vbs,
+      Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(body, 'utf16le')])
+    )
+
+    spawn('wscript.exe', [vbs], {
       detached: true,
       stdio: 'ignore',
       windowsHide: true
@@ -312,7 +357,7 @@ ipcMain.handle('install-downloaded', async (_e, filePath: string) => {
       } catch {
         app.quit()
       }
-    }, 300)
+    }, 400)
     return true
   } catch (e) {
     console.error('[更新] 启动安装包失败:', (e as Error)?.message)

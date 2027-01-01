@@ -114,7 +114,8 @@ const runDesktop = async (info: ReleaseInfo): Promise<boolean> => {
     total: 0,
     message: `正在下载 v${info.version}…`
   })
-  const res = await api.downloadUpdate(urls, `全球电台-Setup-${info.version}.exe`)
+  // 文件名保持纯 ASCII：主进程要用 VBS 拉起安装包，中文路径在脚本里容易出岔子
+  const res = await api.downloadUpdate(urls, `diantai-setup-${info.version}.exe`)
   const filePath = typeof res === 'string' ? res : res?.path
   if (!filePath) {
     const why = (typeof res === 'object' && res?.error) || '所有下载通道均失败'
@@ -122,7 +123,14 @@ const runDesktop = async (info: ReleaseInfo): Promise<boolean> => {
     return false
   }
   set({ phase: 'installing', percent: 100, message: '下载完成，应用会自动退出并启动安装程序…' })
-  await api.installDownloaded(filePath)
+  const started = await api.installDownloaded(filePath)
+  if (!started) {
+    set({
+      phase: 'error',
+      message: '安装包校验未通过或无法启动，点下面用浏览器重新下载'
+    })
+    return false
+  }
   return true
 }
 
