@@ -178,7 +178,7 @@ jobs:
         run: npm install -g @capacitor/cli
 
       - name: Init Capacitor
-        run: npx cap init china-radio com.chinaradio.app
+        run: npx cap init "全球电台" com.chinaradio.app
 
       - name: Remove existing android and add platform
         run: |
