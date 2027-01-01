@@ -103,6 +103,11 @@ jobs:
         run: npm run electron:build:win
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # electron-builder 默认从 GitHub 拉 Electron 运行时（108MB 分 8 片），
+          # runner 上偶发「connection forcibly closed」直接整步失败，改走国内镜像稳得多。
+          ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
+          ELECTRON_CUSTOM_DIR: '{{ version }}'
+          ELECTRON_BUILDER_BINARIES_MIRROR: https://npmmirror.com/mirrors/electron-builder-binaries/
 
       - name: Upload Electron artifacts
         uses: actions/upload-artifact@v4
