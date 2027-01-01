@@ -46,6 +46,9 @@ jobs:
 
       - name: Build Web
         run: npm run build
+        env:
+          # Tauri/WebView2 下页面挂在站点根，必须用绝对 base（不再产出 Electron 包）
+          VITE_BASE_URL: /
 
       - name: Verify build
         run: |
@@ -58,61 +61,6 @@ jobs:
         with:
           name: web-dist
           path: dist/
-
-  build-electron:
-    name: Build Electron Windows
-    needs: build-web
-    runs-on: windows-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 18
-          cache: 'npm'
-
-      - name: Update version
-        shell: pwsh
-        run: |
-          $VERSION = if ("${{ github.event_name }}" -eq "push") { "${{ github.ref_name }}" } else { "${{ github.event.inputs.tag }}" }
-          $VERSION = $VERSION -replace '^v', ''
-          npm version $VERSION --no-git-tag-version --allow-same-version
-          echo "Version set to $VERSION"
-
-      - name: Download Web build artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: web-dist
-          path: dist/
-
-      - name: Install dependencies
-        shell: pwsh
-        run: |
-          $env:NODE_ENV = 'development'
-          Remove-Item -Recurse -Force node_modules -ErrorAction SilentlyContinue
-          Remove-Item -Force package-lock.json -ErrorAction SilentlyContinue
-          npm install --legacy-peer-deps --registry https://registry.npmmirror.com --fetch-retries=3
-
-      - name: Build Electron main process
-        shell: pwsh
-        run: npm run build:electron:main
-
-      - name: Build Electron Windows
-        run: npm run electron:build:win
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # electron-builder 默认从 GitHub 拉 Electron 运行时（108MB 分 8 片），
-          # runner 上偶发「connection forcibly closed」直接整步失败，改走国内镜像稳得多。
-          ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
-          ELECTRON_BUILDER_BINARIES_MIRROR: https://npmmirror.com/mirrors/electron-builder-binaries/
-
-      - name: Upload Electron artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: electron-win
-          path: dist-electron/*.exe
 
   # Tauri 版：用系统自带的 WebView2 做壳，安装包几 MB，体积远小于 Electron
   build-tauri:
@@ -420,7 +368,7 @@ jobs:
 
   create-release:
     name: Create GitHub Release
-    needs: [build-electron, build-android]
+    needs: [build-tauri, build-android]
     runs-on: ubuntu-latest
     if: |
       (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) ||
@@ -454,7 +402,7 @@ jobs:
         with:
           tag_name: ${{ steps.get_tag.outputs.tag }}
           files: |
-            artifacts/electron-win/*.exe
+            artifacts/tauri-win/Setup.*.exe
             artifacts/android-apk/*.apk
           generate_release_notes: true
         env:

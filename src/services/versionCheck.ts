@@ -14,19 +14,15 @@ export interface ReleaseInfo {
 
 const REPO = 'zzgpy1/diantai'
 const GH_API = `https://api.github.com/repos/${REPO}/releases/latest`
-// 直连不通时走家里 NAS 上的 gh-proxy Worker
-const MIRROR_API = `https://gh-proxy.19860519.xyz/https://api.github.com/repos/${REPO}/releases/latest`
+// 直连不通时走公共中转（家里的 gh-proxy.19860519.xyz 已失效，已剔除）
+const MIRROR_API = `https://gh-proxy.com/https://api.github.com/repos/${REPO}/releases/latest`
 const API_URLS = [GH_API, MIRROR_API]
 
 /**
  * Release 资产下载的中转前缀（顺序即优先级）。
  * GitHub 直链在国内常常连不上，走这些中转就不用开代理。
  */
-export const GH_MIRRORS = [
-  'https://gh-proxy.com/',
-  'https://ghproxy.net/',
-  'https://gh-proxy.19860519.xyz/'
-]
+export const GH_MIRRORS = ['https://gh-proxy.com/', 'https://ghproxy.net/']
 
 /**
  * 把一个 GitHub 直链展开成「各中转 + 直连」的候选列表（去重，保持顺序）。
