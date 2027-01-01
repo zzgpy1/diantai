@@ -8,6 +8,7 @@ import { useSettingsStore } from './settings'
 import { radioAPI } from '@/services/radioApi'
 import { useRadioStore } from './radio'
 import { attachHls, detachHls, resumeHls, hasActiveHls, isHlsUrl, canUseHls } from '@/utils/hlsEngine'
+import { attachStreamFeed, type StreamFeed } from '@/utils/streamFeed'
 
 // 屏幕唤醒锁的最小结构。不直接引 WakeLockSentinel，老版本 TS lib 里没有这个定义。
 interface WakeLockLike {
@@ -45,6 +46,19 @@ export const usePlayerStore = defineStore('player', () => {
   let lastResumeAttemptAt = 0
   // 起播超时后已经原地重连过的台，成功起播后会清掉，保证下次还能再给一次机会
   const startRetried = new Set<string>()
+  // 直连流卡在内核加载阶段时启用的 MSE 喂流句柄（见 utils/streamFeed.ts）
+  let activeFeed: StreamFeed | null = null
+
+  const detachFeed = () => {
+    if (activeFeed) {
+      try {
+        activeFeed.dispose()
+      } catch {
+        /* 忽略 */
+      }
+      activeFeed = null
+    }
+  }
 
   const sleepTimer = ref<number | null>(null)
   const sleepTimerRemaining = ref(0)
@@ -78,6 +92,7 @@ export const usePlayerStore = defineStore('player', () => {
       const nextUrl = urls[currentUrlIndex.value]
       if (!nextUrl) continue
       detachHls()
+      detachFeed()
       if (isHlsUrl(nextUrl) && attachHls(el, nextUrl, {
         onReady: () => { el.play().catch(() => {}) },
         onFatal: detail => {
@@ -277,11 +292,14 @@ export const usePlayerStore = defineStore('player', () => {
 
       audio.value.addEventListener('timeupdate', () => {
         currentTime.value = audio.value?.currentTime || 0
-        duration.value = audio.value?.duration || 0
+        // MSE 喂流的直播流 duration 是 Infinity，别让它漏到 UI 上
+        const d = audio.value?.duration
+        duration.value = typeof d === 'number' && Number.isFinite(d) ? d : 0
       })
 
       audio.value.addEventListener('loadedmetadata', () => {
-        duration.value = audio.value?.duration || 0
+        const d = audio.value?.duration
+        duration.value = typeof d === 'number' && Number.isFinite(d) ? d : 0
       })
 
       // 错误处理：尝试切换备用源
@@ -424,6 +442,9 @@ export const usePlayerStore = defineStore('player', () => {
 
   // 直播流的首次 play() 常因流未就绪直接失败，做退避重试，最多 2 次
   const PLAY_TIMEOUT = 6000
+  // 直连流的原生加载探测窗口：这段时间内连元数据都没拿到，
+  // 就认定内核的流式加载卡住了，改用 MSE 喂流（见 utils/streamFeed.ts）
+  const FEED_FALLBACK_MS = 2000
   // 起播看门狗：连上了却一直不出数据（Icecast 抽风、TLS 卡住、源站限流）
   // 时 Chromium 既不报 error 也不让 play() 失败，UI 会永远停在「正在收听」。
   const START_WATCHDOG_MS = 10000
@@ -548,6 +569,7 @@ export const usePlayerStore = defineStore('player', () => {
       audioEl.volume = volume.value
       audioEl.muted = isMuted.value
       detachHls()
+      detachFeed()
 
       // m3u8（HLS）必须交给 hls.js，浏览器内核自己放不了；直连流仍走 audio.src
       if (isHlsUrl(firstUrl) && attachHls(audioEl, firstUrl, {
@@ -567,6 +589,49 @@ export const usePlayerStore = defineStore('player', () => {
       } else {
         audioEl.src = firstUrl
         audioEl.load()
+        // 有些内核会把「持续输出、没有结束标记」的直播流卡死在加载阶段：
+        // readyState 永远 0、不报错也不出声。给它 2.6 秒，还拿不到任何音频数据
+        // 就改用 MSE 逐块喂（utils/streamFeed.ts）。能正常起播的源几十毫秒就
+        // 到位，完全不受影响；CORS 不允许 fetch 时自动退回原生逻辑。
+        const nativeGotData = await new Promise<boolean>(resolve => {
+          // load() 之后 readyState 未必立刻归零，光看 readyState 会把上一台的旧状态
+          // 误判成「已经拿到数据」。必须确认数据来自当前这条流。
+          const gotRealData = () => audioEl.readyState >= 1
+          let done = false
+          const finish = (ok: boolean) => {
+            if (done) return
+            done = true
+            window.clearTimeout(timer)
+            window.clearInterval(poll)
+            audioEl.removeEventListener('loadeddata', onData)
+            audioEl.removeEventListener('canplay', onData)
+            resolve(ok)
+          }
+          const onData = () => {
+            if (gotRealData()) finish(true)
+          }
+          const timer = window.setTimeout(() => finish(gotRealData()), FEED_FALLBACK_MS)
+          const poll = window.setInterval(() => {
+            if (gotRealData()) finish(true)
+          }, 120)
+          audioEl.addEventListener('loadeddata', onData)
+          audioEl.addEventListener('canplay', onData)
+        })
+        if (!nativeGotData) {
+          const feed = await attachStreamFeed(audioEl, firstUrl, reason => {
+            console.warn('MSE 喂流中断:', reason)
+            detachFeed()
+            switchToNextSourceOrFail(station)
+          })
+          if (feed) {
+            activeFeed = feed
+            console.log('[播放] 内核直连拿不到数据，改走 MSE 喂流:', firstUrl)
+          } else {
+            // 兜不住（跨域被拒等）就按老路子再给原生一次机会
+            audioEl.src = firstUrl
+            audioEl.load()
+          }
+        }
         await waitForReady(audioEl)
         // 直连流在「连上了不出数据」时 play() 既不 resolve 也不 reject，
         // 裸 await 会把整个 playStation 挂死（isLoading 永远收不掉）。
@@ -653,6 +718,7 @@ export const usePlayerStore = defineStore('player', () => {
     desiredPlaying = false
     releaseWakeLock()
     detachHls()
+    detachFeed()
     if (audio.value) {
       audio.value.pause()
       audio.value.currentTime = 0
