@@ -2,7 +2,7 @@ use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
 use serde::Serialize;
@@ -28,13 +28,21 @@ fn api_urls() -> Vec<String> {
     ]
 }
 
-fn http_client(timeout_secs: u64) -> Option<reqwest::Client> {
-    reqwest::Client::builder()
+fn http_client(timeout_secs: u64, proxy: Option<&str>) -> Option<reqwest::Client> {
+    let mut builder = reqwest::Client::builder()
         .timeout(Duration::from_secs(timeout_secs))
-        .connect_timeout(Duration::from_secs(20))
-        .user_agent(UA)
-        .build()
-        .ok()
+        .connect_timeout(Duration::from_secs(12))
+        .user_agent(UA);
+    // 用户在本机/局域网挂了代理时，下载走代理比公共中转快得多
+    if let Some(raw) = proxy {
+        let p = raw.trim();
+        if !p.is_empty() {
+            if let Ok(px) = reqwest::Proxy::all(p) {
+                builder = builder.proxy(px);
+            }
+        }
+    }
+    builder.build().ok()
 }
 
 /// 校验是不是 Windows PE（文件头 "MZ"），半截包绝不能拿去执行
@@ -78,8 +86,8 @@ async fn get_version(app: AppHandle) -> String {
 }
 
 #[tauri::command]
-async fn fetch_latest_release() -> Option<serde_json::Value> {
-    let client = http_client(15)?;
+async fn fetch_latest_release(proxy: Option<String>) -> Option<serde_json::Value> {
+    let client = http_client(15, proxy.as_deref())?;
     for url in api_urls() {
         if let Ok(resp) = client
             .get(&url)
@@ -104,6 +112,7 @@ async fn download_update(
     app: AppHandle,
     urls: Vec<String>,
     file_name: String,
+    proxy: Option<String>,
 ) -> DownloadResult {
     if urls.is_empty() {
         return DownloadResult {
@@ -111,7 +120,7 @@ async fn download_update(
             error: "没有可用的下载地址".into(),
         };
     }
-    let client = match http_client(1800) {
+    let client = match http_client(1800, proxy.as_deref()) {
         Some(c) => c,
         None => {
             return DownloadResult {
@@ -126,10 +135,16 @@ async fn download_update(
     let mut last_error = String::from("所有下载通道均失败");
 
     for url in urls.iter() {
-        let resp = match client.get(url).send().await {
-            Ok(r) => r,
-            Err(e) => {
+        // 卡在握手/首字节是 GitHub 直连在国内最常见的表现，12 秒拿不到响应就换下一个通道
+        let resp = match tokio::time::timeout(Duration::from_secs(12), client.get(url).send()).await
+        {
+            Ok(Ok(r)) => r,
+            Ok(Err(e)) => {
                 last_error = format!("连接失败：{}", e);
+                continue;
+            }
+            Err(_) => {
+                last_error = "连接超时".into();
                 continue;
             }
         };
@@ -148,41 +163,60 @@ async fn download_update(
             }
         };
 
+        let started = Instant::now();
         let mut stream = resp.bytes_stream();
         let mut broken = false;
-        while let Some(chunk) = stream.next().await {
-            match chunk {
-                Ok(bytes) => {
-                    if let Err(e) = file.write_all(&bytes) {
-                        last_error = format!("写入失败：{}", e);
-                        broken = true;
-                        break;
-                    }
-                    got += bytes.len() as u64;
-                    let percent = if total > 0 {
-                        (got.min(total) * 100 / total) as u32
-                    } else {
-                        0
-                    };
-                    let _ = app.emit(
-                        "update-progress",
-                        serde_json::json!({
-                            "percent": percent,
-                            "received": got,
-                            "total": if total > 0 { total } else { got }
-                        }),
-                    );
-                }
-                Err(e) => {
+        let mut slow = false;
+        let mut speed_checked = false;
+        loop {
+            // 单次读取 10 秒没数据＝这条连接已经僵了
+            let next = tokio::time::timeout(Duration::from_secs(10), stream.next()).await;
+            let chunk = match next {
+                Ok(Some(Ok(bytes))) => bytes,
+                Ok(Some(Err(e))) => {
                     last_error = format!("传输中断：{}", e);
                     broken = true;
+                    break;
+                }
+                Ok(None) => break,
+                Err(_) => {
+                    last_error = "接收数据超时".into();
+                    broken = true;
+                    break;
+                }
+            };
+            if let Err(e) = file.write_all(&chunk) {
+                last_error = format!("写入失败：{}", e);
+                broken = true;
+                break;
+            }
+            got += chunk.len() as u64;
+            let percent = if total > 0 {
+                (got.min(total) * 100 / total) as u32
+            } else {
+                0
+            };
+            let _ = app.emit(
+                "update-progress",
+                serde_json::json!({
+                    "percent": percent,
+                    "received": got,
+                    "total": if total > 0 { total } else { got }
+                }),
+            );
+            // 前 6 秒还不到 40KB，说明这条通道被限速了，别在这耗着，换下一个
+            if !speed_checked && started.elapsed() >= Duration::from_secs(6) {
+                speed_checked = true;
+                if got < 40 * 1024 && total > 1024 * 1024 {
+                    last_error = format!("通道太慢（6 秒只收到 {} KB）", got / 1024);
+                    slow = true;
                     break;
                 }
             }
         }
         drop(file);
 
-        if broken {
+        if slow || broken {
             let _ = fs::remove_file(&dest);
             continue;
         }

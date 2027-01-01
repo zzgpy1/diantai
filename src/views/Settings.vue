@@ -133,6 +133,20 @@
                 {{ updateBtnText }}
               </button>
             </div>
+            <div v-if="isDesktop" class="set-row">
+              <div class="min-w-0">
+                <h3 class="set-title">下载代理</h3>
+                <p class="set-sub">直连 GitHub 慢就填自己的代理，留空走公共中转</p>
+              </div>
+              <input
+                v-model="proxyInput"
+                class="h-9 w-56 max-w-[45%] rounded-xl border border-black/10 bg-transparent px-3 text-[12.5px] t1 outline-none focus:border-black/25 dark:border-white/15 dark:focus:border-white/30"
+                placeholder="http://127.0.0.1:7890"
+                spellcheck="false"
+                @change="saveProxy"
+                @blur="saveProxy"
+              />
+            </div>
             <div class="set-row">
               <span class="set-title">运行环境</span>
               <span class="text-[13px] t2">{{ deviceType }}</span>
@@ -184,7 +198,9 @@ import {
   updateState,
   refreshUpdate,
   startUpdate,
-  isUpdating
+  isUpdating,
+  getUpdateProxy,
+  setUpdateProxy
 } from '@/services/appUpdater'
 import { useToastStore } from '@/stores/toast'
 
@@ -197,6 +213,18 @@ const volume = ref(settingsStore.volume)
 const autoPlayNext = ref(settingsStore.autoPlayNext)
 const appVersion = pkg.version
 const currentYear = new Date().getFullYear()
+
+// ---- 下载代理（桌面端直连 GitHub 太慢时用）----
+const isDesktop = computed(() => platform.isDesktop())
+const proxyInput = ref(getUpdateProxy())
+const saveProxy = () => {
+  const before = getUpdateProxy()
+  const next = proxyInput.value.trim()
+  if (before === next) return
+  setUpdateProxy(next)
+  proxyInput.value = next
+  toastStore.showInfo(next ? '下载代理已保存，下次更新走代理' : '已清空下载代理')
+}
 
 // ---- 检查更新（三端统一走 appUpdater）----
 const toastStore = useToastStore()

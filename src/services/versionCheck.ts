@@ -1,5 +1,6 @@
 import pkg from '@/../package.json'
 import { platform } from '@/utils/platform'
+import { getUpdateProxy } from '@/services/updateProxy'
 
 export interface ReleaseInfo {
   version: string
@@ -90,9 +91,10 @@ const toReleaseInfo = (data: any): ReleaseInfo | null => {
  * 其它环境走 fetch，直连失败再试镜像。
  */
 export const fetchLatestRelease = async (): Promise<ReleaseInfo | null> => {
+  const proxy = getUpdateProxy()
   if (platform.isDesktop() && window.electronAPI?.fetchLatestRelease) {
     try {
-      const data = await window.electronAPI.fetchLatestRelease()
+      const data = await window.electronAPI.fetchLatestRelease(proxy || undefined)
       const info = toReleaseInfo(data)
       if (info) {
         console.log('[更新] IPC 获取成功:', info.version)

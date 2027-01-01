@@ -53,10 +53,15 @@ export function installTauriBridge(): boolean {
   w.electronAPI = {
     getVersion: () => invoke<string>('get_version'),
 
-    fetchLatestRelease: () => invoke<any>('fetch_latest_release'),
+    fetchLatestRelease: (proxy?: string) =>
+      invoke<any>('fetch_latest_release', { proxy: proxy || null }),
 
-    downloadUpdate: (urls: string[], fileName: string) =>
-      invoke<{ path: string | null; error: string }>('download_update', { urls, fileName }),
+    downloadUpdate: (urls: string[], fileName: string, proxy?: string) =>
+      invoke<{ path: string | null; error: string }>('download_update', {
+        urls,
+        fileName,
+        proxy: proxy || null
+      }),
 
     installDownloaded: (filePath: string) =>
       invoke<boolean>('install_downloaded', { filePath }),

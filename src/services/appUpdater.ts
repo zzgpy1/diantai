@@ -8,6 +8,9 @@ import {
   pickReachable,
   type ReleaseInfo
 } from '@/services/versionCheck'
+import { getUpdateProxy } from '@/services/updateProxy'
+
+export { getUpdateProxy, setUpdateProxy } from '@/services/updateProxy'
 
 export type UpdatePhase =
   | 'idle'
@@ -101,7 +104,9 @@ const runDesktop = async (info: ReleaseInfo): Promise<boolean> => {
     set({ phase: 'error', message: '当前客户端不支持应用内更新，请到 Release 页手动下载' })
     return false
   }
-  const urls = mirrorUrls(info.exeUrl, true)
+  const proxy = getUpdateProxy()
+  // 有代理时直连排第一（最快）；没代理就先走公共中转，别死磕 GitHub 直链
+  const urls = mirrorUrls(info.exeUrl, !!proxy)
   if (!urls.length) {
     set({ phase: 'error', message: '这个版本没有 Windows 安装包' })
     return false
@@ -115,7 +120,11 @@ const runDesktop = async (info: ReleaseInfo): Promise<boolean> => {
     message: `正在下载 v${info.version}…`
   })
   // 文件名保持纯 ASCII：主进程要用 VBS 拉起安装包，中文路径在脚本里容易出岔子
-  const res = await api.downloadUpdate(urls, `diantai-setup-${info.version}.exe`)
+  const res = await api.downloadUpdate(
+    urls,
+    `diantai-setup-${info.version}.exe`,
+    proxy || undefined
+  )
   const filePath = typeof res === 'string' ? res : res?.path
   if (!filePath) {
     const why = (typeof res === 'object' && res?.error) || '所有下载通道均失败'
