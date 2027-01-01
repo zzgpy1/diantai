@@ -102,7 +102,7 @@ const runDesktop = async (info: ReleaseInfo): Promise<boolean> => {
     set({ phase: 'error', message: '下载失败，可在设置里换网络重试' })
     return false
   }
-  set({ phase: 'installing', percent: 100, message: '下载完成，正在启动安装…' })
+  set({ phase: 'installing', percent: 100, message: '下载完成，应用会自动退出并启动安装程序…' })
   await api.installDownloaded(filePath)
   return true
 }

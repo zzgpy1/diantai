@@ -244,7 +244,7 @@ const onUpdateClick = async () => {
   if (updateState.phase === 'available' || updateState.phase === 'downloaded') {
     const ok = await startUpdate()
     if (ok && updateState.phase === 'installing') {
-      toastStore.showInfo('安装包已就绪，按提示完成安装即可')
+      toastStore.showInfo('应用即将自动退出并开始安装，装完重新打开即可')
     }
     return
   }

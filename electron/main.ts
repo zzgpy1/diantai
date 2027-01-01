@@ -291,15 +291,32 @@ ipcMain.handle('download-update', async (_e, urls: string[], fileName: string) =
   return downloadFromMirrors(urls, fileName)
 })
 
-// ✅ IPC：跑刚下好的安装包，然后自己退出，避免安装时文件被占用
+// ✅ IPC：跑刚下好的安装包
+// 顺序很关键：必须先把自己彻底退掉，再让一个独立进程去拉起安装程序。
+// 之前是「先启动安装包、900ms 后再 quit」，NSIS 一检测到应用还在运行就直接报错，
+// 用户只能手动关掉应用再点一次。
 ipcMain.handle('install-downloaded', async (_e, filePath: string) => {
   try {
     if (!filePath || !fs.existsSync(filePath)) return false
     const ext = path.extname(filePath).toLowerCase()
     if (ext !== '.exe') return false
-    const child = spawn(filePath, [], { detached: true, stdio: 'ignore' })
-    child.unref()
-    setTimeout(() => app.quit(), 900)
+
+    // 用一个游离的 cmd 等着我们退出，然后再启动安装包（detached 后父进程退出也不受影响）
+    const cmd = `timeout /t 3 /nobreak >nul & start "" "${filePath}"`
+    spawn('cmd.exe', ['/c', cmd], {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true
+    }).unref()
+
+    // 给渲染进程留一点时间收提示，然后立刻退出（不走优雅关闭，避免窗口事件拖延）
+    setTimeout(() => {
+      try {
+        app.exit(0)
+      } catch {
+        app.quit()
+      }
+    }, 300)
     return true
   } catch (e) {
     console.error('[更新] 启动安装包失败:', (e as Error)?.message)
