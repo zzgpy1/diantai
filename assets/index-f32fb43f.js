@@ -1,1 +1,0 @@
-import{B as o}from"./index-2d2d9734.js";import{r as e}from"./index-aaf58c81.js";import"./vendor-8c934f92.js";import"./network-5688678b.js";const s=e("Browser",{web:()=>o(()=>import("./web-a1252132.js"),["./web-a1252132.js","./index-aaf58c81.js"],import.meta.url).then(r=>new r.BrowserWeb)});export{s as Browser};
