@@ -64,11 +64,11 @@
           <div class="set-group-label">播放</div>
           <div class="set-group">
             <div class="set-row">
-              <div>
+              <div class="min-w-0">
                 <h3 class="set-title">音量</h3>
                 <p class="set-sub tnum">{{ Math.round(volume * 100) }}%</p>
               </div>
-              <div class="flex items-center gap-2 w-[150px] md:w-[210px] shrink-0">
+              <div class="vol-ctrl">
                 <SpeakerXMarkIcon class="w-[16px] h-[16px] t3 shrink-0" />
                 <input
                   type="range"
@@ -76,7 +76,7 @@
                   max="1"
                   step="0.05"
                   :value="volume"
-                  class="slider flex-1"
+                  class="slider"
                   @input="onVolumeChange"
                 />
                 <SpeakerWaveIcon class="w-[16px] h-[16px] t3 shrink-0" />
@@ -383,9 +383,25 @@ const toggleAutoPlay = () => {
 }
 
 /* 音量滑杆 */
+.vol-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* 可收缩：窄屏时让滑杆让步，不再把卡片撑破 */
+  flex: 0 1 150px;
+  min-width: 0;
+}
+@media (min-width: 768px) {
+  .vol-ctrl {
+    flex-basis: 210px;
+  }
+}
 .slider {
   -webkit-appearance: none;
   appearance: none;
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
   height: 4px;
   border-radius: 999px;
   background: var(--line-strong);
