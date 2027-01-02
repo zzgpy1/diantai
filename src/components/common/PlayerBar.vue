@@ -32,14 +32,14 @@
           <h4 class="text-[14px] font-semibold t1 truncate leading-tight">
             {{ playerStore.currentStation.name }}
           </h4>
-          <span v-if="playerStore.isPlaying" class="live-chip">直播中</span>
+          <span v-if="playerStore.isPlaying" class="live-chip">{{ t('player.live') }}</span>
         </div>
         <p class="text-[12px] t3 truncate leading-tight mt-[3px]">{{ subtitle }}</p>
       </div>
 
       <!-- 控制 -->
       <div class="flex items-center gap-1 shrink-0">
-        <button class="icon-btn" :title="isFav ? '取消收藏' : '收藏'" @click="toggleFavorite">
+        <button class="icon-btn" :title="isFav ? t('action.unfavorite') : t('action.favorite')" @click="toggleFavorite">
           <HeartIcon
             class="w-[19px] h-[19px]"
             :class="isFav ? 'fill-current' : ''"
@@ -47,12 +47,12 @@
           />
         </button>
 
-        <button class="play-btn" :title="playerStore.isPlaying ? '暂停' : '播放'" @click="playerStore.togglePlayback">
+        <button class="play-btn" :title="playerStore.isPlaying ? t('action.pause') : t('action.play')" @click="playerStore.togglePlayback">
           <PauseIcon v-if="playerStore.isPlaying" class="w-[19px] h-[19px]" />
           <PlayIcon v-else class="w-[19px] h-[19px]" />
         </button>
 
-        <button class="icon-btn" title="关闭" @click="playerStore.stopStation">
+        <button class="icon-btn" :title="t('action.close')" @click="playerStore.stopStation">
           <XMarkIcon class="w-[19px] h-[19px]" />
         </button>
       </div>
@@ -62,6 +62,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { usePlayerStore } from '@/stores/player'
 import { useFavoritesStore } from '@/stores/favorites'
 import { PlayIcon, PauseIcon, HeartIcon, XMarkIcon } from '@heroicons/vue/24/outline'
@@ -69,6 +70,7 @@ import { generateStationIcon } from '@/utils/iconGenerator'
 
 const playerStore = usePlayerStore()
 const favoritesStore = useFavoritesStore()
+const { t } = useI18n()
 const imgBroken = ref(false)
 
 const isFav = computed(() =>
@@ -96,7 +98,7 @@ const subtitle = computed(() => {
   const s = playerStore.currentStation
   if (!s) return ''
   const place = s.country || s.state || ''
-  return place ? `${place} · 正在收听` : '正在收听'
+  return place ? `${place} · ${t('meta.listening')}` : t('meta.listening')
 })
 
 // 直播流的 duration 常为 Infinity / NaN，这种就不画进度

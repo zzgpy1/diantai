@@ -10,8 +10,8 @@
         <SignalIcon class="w-5 h-5" />
       </div>
       <div class="leading-tight">
-        <div class="text-[15px] font-bold t1">全球电台</div>
-        <div class="text-[10px] font-semibold tracking-[0.14em] t3">CN RADIO</div>
+        <div class="text-[15px] font-bold t1">{{ t('brand.app') }}</div>
+        <div class="text-[10px] font-semibold tracking-[0.14em] t3">{{ t('brand.tagline') }}</div>
       </div>
     </router-link>
 
@@ -41,7 +41,7 @@
       <button class="nav-item w-full" @click="toggleTheme">
         <MoonIcon v-if="!isDark" class="w-[19px] h-[19px]" />
         <SunIcon v-else class="w-[19px] h-[19px]" />
-        <span>{{ isDark ? '浅色模式' : '深色模式' }}</span>
+        <span>{{ isDark ? t('action.lightMode') : t('action.darkMode') }}</span>
       </button>
       <div class="px-3 pt-2 text-[11px] t3 tnum">v{{ version }}</div>
     </div>
@@ -51,6 +51,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { useSettingsStore } from '@/stores/settings'
 import {
   HomeIcon,
@@ -66,17 +67,18 @@ import pkg from '@/../package.json'
 
 const route = useRoute()
 const settingsStore = useSettingsStore()
+const { t } = useI18n()
 
 const version = pkg.version
 const isDark = computed(() => settingsStore.theme === 'dark')
 
-const navItems = [
-  { path: '/', label: '首页', icon: HomeIcon },
-  { path: '/search', label: '搜索', icon: MagnifyingGlassIcon },
-  { path: '/favorites', label: '收藏', icon: HeartIcon },
-  { path: '/history', label: '足迹', icon: ClockIcon },
-  { path: '/settings', label: '设置', icon: Cog6ToothIcon }
-]
+const navItems = computed(() => [
+  { path: '/', label: t('nav.home'), icon: HomeIcon },
+  { path: '/search', label: t('nav.search'), icon: MagnifyingGlassIcon },
+  { path: '/favorites', label: t('nav.favorites'), icon: HeartIcon },
+  { path: '/history', label: t('nav.history'), icon: ClockIcon },
+  { path: '/settings', label: t('nav.settings'), icon: Cog6ToothIcon }
+])
 
 // 电台详情页归到「首页」这一组高亮，避免侧栏全灭
 const isActive = (path: string) => {

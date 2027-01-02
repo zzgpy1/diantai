@@ -31,7 +31,7 @@
       <span v-if="isCurrent && playerStore.isPlaying" class="eq" aria-hidden="true">
         <i /><i /><i />
       </span>
-      <span v-if="isDead" class="dead-chip">无响应</span>
+      <span v-if="isDead" class="dead-chip">{{ t('meta.dead') }}</span>
     </div>
 
     <!-- 台名 / 元信息 -->
@@ -43,7 +43,7 @@
       <button
         class="foot-btn"
         :class="{ 'is-fav': isFav }"
-        :title="isFav ? '取消收藏' : '收藏'"
+        :title="isFav ? t('action.unfavorite') : t('action.favorite')"
         @click="toggleFavorite"
       >
         <HeartIcon class="w-[17px] h-[17px]" :class="isFav ? 'fill-current' : ''" />
@@ -51,7 +51,7 @@
       <button
         class="foot-play"
         :disabled="isDead"
-        :title="isDead ? '该电台当前无响应' : isCurrent && playerStore.isPlaying ? '暂停' : '播放'"
+        :title="isDead ? t('meta.noResponse') : isCurrent && playerStore.isPlaying ? t('action.pause') : t('action.play')"
         @click="handlePlay"
       >
         <PauseIcon v-if="isCurrent && playerStore.isPlaying" class="w-[17px] h-[17px]" />
@@ -64,6 +64,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { usePlayerStore } from '@/stores/player'
 import { useRadioStore } from '@/stores/radio'
 import { useFavoritesStore } from '@/stores/favorites'
@@ -76,6 +77,7 @@ import { PlayIcon, PauseIcon, HeartIcon } from '@heroicons/vue/24/outline'
 const props = defineProps<{ station: RadioStation }>()
 
 const router = useRouter()
+const { t } = useI18n()
 const playerStore = usePlayerStore()
 const radioStore = useRadioStore()
 const healthStore = useHealthStore()
@@ -119,43 +121,43 @@ const onHover = () => {
   playerStore.warmUpStation(props.station)
 }
 
-const TAG_LABELS: Record<string, string> = {
-  music: '音乐',
-  news: '新闻',
-  traffic: '交通',
-  culture: '文艺',
-  economy: '财经',
-  sports: '体育',
-  story: '评书',
-  life: '生活',
-  countryside: '乡村',
-  education: '教育',
-  ethnic: '民族',
-  talk: '谈话',
-  film: '影视',
-  tv: '电视',
-  opera: '戏曲',
-  entertainment: '综艺',
-  information: '资讯',
-  'full service': '综合',
-  children: '少儿',
-  kids: '少儿',
-  olympics: '体育',
-  religion: '宗教',
-  oldies: '怀旧',
-  pop: '流行',
-  classic: '古典',
-  classical: '古典',
-  jazz: '爵士',
-  rock: '摇滚',
-  folk: '民歌',
-  local: '地方',
-  public: '公共',
-  weather: '天气',
-  business: '财经',
-  finance: '财经',
-  comedy: '娱乐',
-  newsTalk: '谈话'
+const TAG_KEYS: Record<string, string> = {
+  music: 'tag.music',
+  news: 'tag.news',
+  traffic: 'tag.traffic',
+  culture: 'tag.culture',
+  economy: 'tag.economy',
+  sports: 'tag.sports',
+  story: 'tag.story',
+  life: 'tag.life',
+  countryside: 'tag.countryside',
+  education: 'tag.education',
+  ethnic: 'tag.ethnic',
+  talk: 'tag.talk',
+  film: 'tag.film',
+  tv: 'tag.tv',
+  opera: 'tag.opera',
+  entertainment: 'tag.entertainment',
+  information: 'tag.information',
+  'full service': 'tag.fullService',
+  children: 'tag.children',
+  kids: 'tag.children',
+  olympics: 'tag.sports',
+  religion: 'tag.religion',
+  oldies: 'tag.oldies',
+  pop: 'tag.pop',
+  classic: 'tag.classic',
+  classical: 'tag.classic',
+  jazz: 'tag.jazz',
+  rock: 'tag.rock',
+  folk: 'tag.folk',
+  local: 'tag.local',
+  public: 'tag.public',
+  weather: 'tag.weather',
+  business: 'tag.economy',
+  finance: 'tag.economy',
+  comedy: 'tag.comedy',
+  newsTalk: 'tag.talk'
 }
 
 const meta = computed(() => {
@@ -165,10 +167,10 @@ const meta = computed(() => {
   else if (s.state) bits.push(s.state)
   const firstTag = (s.tags || '')
     .split(',')
-    .map(t => t.trim())
+    .map(x => x.trim())
     .filter(Boolean)[0]
-  if (firstTag) bits.push(TAG_LABELS[firstTag] || firstTag)
-  return bits.join(' · ') || '直播电台'
+  if (firstTag) bits.push(TAG_KEYS[firstTag] ? t(TAG_KEYS[firstTag]) : firstTag)
+  return bits.join(' · ') || t('meta.liveRadio')
 })
 
 watch(
@@ -184,12 +186,12 @@ const goToDetail = () => {
 
 const toggleFavorite = () => {
   favoritesStore.toggleFavorite(props.station)
-  toastStore.showInfo(isFav.value ? '已取消收藏' : '已添加收藏')
+  toastStore.showInfo(isFav.value ? t('toast.favRemoved') : t('toast.favAdded'))
 }
 
 const handlePlay = async () => {
   if (isDead.value) {
-    toastStore.showError('该电台当前无响应，换一个试试')
+    toastStore.showError(t('toast.stationDead'))
     return
   }
   if (isCurrent.value && playerStore.isPlaying) {
@@ -199,7 +201,7 @@ const handlePlay = async () => {
   try {
     await playerStore.playStation(props.station)
   } catch {
-    toastStore.showError('播放失败，请检查网络或电台源')
+    toastStore.showError(t('toast.playFailed'))
   }
 }
 </script>

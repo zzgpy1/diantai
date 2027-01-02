@@ -3,7 +3,7 @@
     <header class="page-head">
       <div class="page-head-inner">
         <BackButton />
-        <h1 class="title-lg flex-1 truncate">搜索</h1>
+        <h1 class="title-lg flex-1 truncate">{{ $t('search.title') }}</h1>
       </div>
     </header>
 
@@ -25,7 +25,7 @@
         <button
           v-if="searchQuery"
           class="absolute right-3 top-1/2 -translate-y-1/2 icon-btn !w-7 !h-7"
-          title="清除"
+          :title="$t('action.clear')"
           @click="clearQuery"
         >
           <XMarkIcon class="w-4 h-4" />
@@ -35,8 +35,8 @@
       <!-- 空态：还没输入 -->
       <div v-if="!searchQuery.trim() && !isSearching" class="empty">
         <MagnifyingGlassIcon class="w-9 h-9 mx-auto mb-3 t3" />
-        <p class="text-[14px] font-medium t1">搜电台名、城市或频率</p>
-        <p class="text-[12px] t3 mt-1">例如「中国之声」「交通」「音乐之声」</p>
+        <p class="text-[14px] font-medium t1">{{ $t('search.placeholder') }}</p>
+        <p class="text-[12px] t3 mt-1">{{ $t('search.hint') }}</p>
       </div>
 
       <!-- 加载 -->
@@ -56,14 +56,14 @@
         class="empty"
       >
         <SignalSlashIcon class="w-9 h-9 mx-auto mb-3 t3" />
-        <p class="text-[14px] font-medium t1">没有找到「{{ searchQuery }}」</p>
-        <p class="text-[12px] t3 mt-1">换个关键词试试，或者去首页按地区找</p>
+        <p class="text-[14px] font-medium t1">{{ $t('search.notFound', { q: searchQuery }) }}</p>
+        <p class="text-[12px] t3 mt-1">{{ $t('search.empty') }}</p>
       </div>
 
       <!-- 结果 -->
       <section v-else class="mt-4">
         <p class="text-[12px] t3 mb-2.5 tnum">
-          找到 {{ radioStore.filteredStations.length }} 个电台
+          {{ $t('search.found', { n: radioStore.filteredStations.length }) }}
         </p>
         <div class="grid gap-2.5 md:grid-cols-2">
           <StationCard
@@ -79,6 +79,7 @@
 
 <script setup lang="ts">
 import { ref, watch, onBeforeUnmount } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRadioStore } from '@/stores/radio'
 import { useToastStore } from '@/stores/toast'
 import BackButton from '@/components/common/BackButton.vue'
@@ -87,6 +88,7 @@ import { MagnifyingGlassIcon, XMarkIcon, SignalSlashIcon } from '@heroicons/vue/
 
 const radioStore = useRadioStore()
 const toastStore = useToastStore()
+const { t } = useI18n()
 
 const searchQuery = ref('')
 const isSearching = ref(false)
@@ -117,7 +119,7 @@ const onSearch = async () => {
       console.log('搜索已取消')
     } else {
       console.error('搜索失败', err)
-      toastStore.showError('搜索失败，请重试')
+      toastStore.showError(t('search.failedRetry'))
     }
   } finally {
     isSearching.value = false

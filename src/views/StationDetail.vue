@@ -3,7 +3,7 @@
     <header class="page-head">
       <div class="page-head-inner">
         <BackButton />
-        <h1 class="title-lg flex-1 truncate">{{ station ? station.name : '电台详情' }}</h1>
+        <h1 class="title-lg flex-1 truncate">{{ station ? station.name : t('detail.title') }}</h1>
       </div>
     </header>
 
@@ -49,23 +49,23 @@
                 class="tag"
                 style="color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent)"
               >
-                源无响应
+                {{ t('meta.sourceDead') }}
               </span>
               <span
                 v-else-if="probeStatus === 'ok'"
                 class="tag"
                 style="color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent)"
               >
-                源可用
+                {{ t('meta.sourceOk') }}
               </span>
-              <span v-if="isCurrentPlaying" class="tag brand-tag">正在收听</span>
+              <span v-if="isCurrentPlaying" class="tag brand-tag">{{ t('meta.listening') }}</span>
             </div>
 
             <div class="flex items-center justify-center gap-3 mt-5">
               <button
                 class="hero-play"
                 :disabled="probeStatus === 'dead'"
-                :title="isCurrentPlaying ? '暂停' : '收听'"
+                :title="isCurrentPlaying ? t('action.pause') : t('action.listen')"
                 @click="handlePlay"
               >
                 <PauseIcon v-if="isCurrentPlaying" class="w-[24px] h-[24px]" />
@@ -73,7 +73,7 @@
               </button>
               <button
                 class="hero-fav"
-                :title="isFavorited ? '取消收藏' : '收藏'"
+                :title="isFavorited ? t('action.unfavorite') : t('action.favorite')"
                 :style="isFavorited ? 'color: var(--danger)' : ''"
                 @click="toggleFavorite"
               >
@@ -85,27 +85,27 @@
 
         <!-- 信息 -->
         <div class="mt-3">
-          <div class="set-group-label">电台信息</div>
+          <div class="set-group-label">{{ t('detail.info') }}</div>
           <div class="set-group">
             <div class="set-row">
-              <span class="set-title">地区</span>
-              <span class="text-[13px] t2">{{ station.country || '未知' }}{{ station.state ? ' · ' + station.state : '' }}</span>
+              <span class="set-title">{{ t('detail.region') }}</span>
+              <span class="text-[13px] t2">{{ station.country || t('detail.unknown') }}{{ station.state ? ' · ' + station.state : '' }}</span>
             </div>
             <div class="set-row">
-              <span class="set-title">分类</span>
-              <span class="text-[13px] t2">{{ tagLabelList.length ? tagLabelList.join('、') : '综合' }}</span>
+              <span class="set-title">{{ t('detail.category') }}</span>
+              <span class="text-[13px] t2">{{ tagLabelList.length ? tagLabelList.join(' · ') : t('tag.fullService') }}</span>
             </div>
             <div class="set-row">
-              <span class="set-title">传输</span>
-              <span class="text-[13px] t2">HLS 直播流</span>
+              <span class="set-title">{{ t('detail.transport') }}</span>
+              <span class="text-[13px] t2">{{ t('detail.hls') }}</span>
             </div>
             <div class="set-row">
-              <span class="set-title">码率</span>
-              <span class="text-[13px] t2 tnum">{{ station.bitrate ? station.bitrate + ' kbps' : '自适应' }}</span>
+              <span class="set-title">{{ t('detail.bitrate') }}</span>
+              <span class="text-[13px] t2 tnum">{{ station.bitrate ? station.bitrate + ' kbps' : t('detail.adaptive') }}</span>
             </div>
             <div class="set-row">
-              <span class="set-title">语言</span>
-              <span class="text-[13px] t2">{{ station.language || '中文' }}</span>
+              <span class="set-title">{{ t('detail.language') }}</span>
+              <span class="text-[13px] t2">{{ station.language || t('detail.zhLang') }}</span>
             </div>
           </div>
         </div>
@@ -114,8 +114,8 @@
       <!-- 找不到 -->
       <div v-else class="empty">
         <SignalSlashIcon class="w-9 h-9 mx-auto mb-3 t3" />
-        <p class="text-[14px] font-medium t1">没有找到这个电台</p>
-        <router-link to="/" class="btn-primary mt-4">回首页</router-link>
+        <p class="text-[14px] font-medium t1">{{ t('detail.notFound') }}</p>
+        <router-link to="/" class="btn-primary mt-4">{{ t('detail.backHome') }}</router-link>
       </div>
     </div>
   </div>
@@ -124,6 +124,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { useRadioStore } from '@/stores/radio'
 import { usePlayerStore } from '@/stores/player'
 import { useFavoritesStore } from '@/stores/favorites'
@@ -138,6 +139,7 @@ const radioStore = useRadioStore()
 const playerStore = usePlayerStore()
 const favoritesStore = useFavoritesStore()
 const toastStore = useToastStore()
+const { t } = useI18n()
 
 const station = ref<RadioStation | null>(null)
 const loading = ref(true)
@@ -161,26 +163,47 @@ const tags = computed(() => {
   if (!station.value?.tags) return []
   return station.value.tags
     .split(',')
-    .map(t => t.trim())
+    .map(x => x.trim())
     .filter(Boolean)
 })
 
-const TAG_LABELS: Record<string, string> = {
-  music: '音乐',
-  news: '新闻',
-  traffic: '交通',
-  culture: '文艺',
-  economy: '财经',
-  sports: '体育',
-  story: '评书',
-  life: '生活',
-  countryside: '乡村',
-  education: '教育',
-  ethnic: '民族'
+const TAG_KEYS: Record<string, string> = {
+  music: 'tag.music',
+  news: 'tag.news',
+  traffic: 'tag.traffic',
+  culture: 'tag.culture',
+  economy: 'tag.economy',
+  sports: 'tag.sports',
+  story: 'tag.story',
+  life: 'tag.life',
+  countryside: 'tag.countryside',
+  education: 'tag.education',
+  ethnic: 'tag.ethnic',
+  talk: 'tag.talk',
+  information: 'tag.information',
+  'full service': 'tag.fullService',
+  children: 'tag.children',
+  kids: 'tag.children',
+  local: 'tag.local',
+  public: 'tag.public',
+  weather: 'tag.weather',
+  oldies: 'tag.oldies',
+  pop: 'tag.pop',
+  classic: 'tag.classic',
+  classical: 'tag.classic',
+  jazz: 'tag.jazz',
+  rock: 'tag.rock',
+  folk: 'tag.folk',
+  religion: 'tag.religion',
+  opera: 'tag.opera',
+  film: 'tag.film',
+  tv: 'tag.tv',
+  entertainment: 'tag.entertainment',
+  comedy: 'tag.comedy'
 }
 
 const tagLabelList = computed(() =>
-  tags.value.map(t => TAG_LABELS[t] || t)
+  tags.value.map(x => (TAG_KEYS[x] ? t(TAG_KEYS[x]) : x))
 )
 
 const subtitle = computed(() => {
@@ -189,7 +212,7 @@ const subtitle = computed(() => {
   const bits: string[] = []
   if (s.country) bits.push(s.country)
   if (tagLabelList.value.length) bits.push(tagLabelList.value[0])
-  return bits.join(' · ') || '直播电台'
+  return bits.join(' · ') || t('meta.liveRadio')
 })
 
 const probeStatus = computed(() =>
@@ -213,14 +236,14 @@ const handlePlay = async () => {
   try {
     await playerStore.playStation(station.value)
   } catch {
-    toastStore.showError('播放失败，请稍后再试')
+    toastStore.showError(t('detail.playFailed'))
   }
 }
 
 const toggleFavorite = () => {
   if (!station.value) return
   favoritesStore.toggleFavorite(station.value)
-  toastStore.showInfo(isFavorited.value ? '已取消收藏' : '已添加到收藏')
+  toastStore.showInfo(isFavorited.value ? t('toast.favRemoved') : t('toast.favAdded'))
 }
 
 watch(
@@ -236,10 +259,10 @@ onMounted(async () => {
     const result = await radioStore.getStationByUUID(uuid)
     if (result) {
       station.value = result
-      document.title = `${result.name} · 全球电台`
+      document.title = `${result.name} · ${t('brand.app')}`
     }
   } catch {
-    toastStore.showError('加载电台详情失败')
+    toastStore.showError(t('detail.loadFailed'))
   } finally {
     loading.value = false
   }

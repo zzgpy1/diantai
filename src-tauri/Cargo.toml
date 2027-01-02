@@ -1,6 +1,6 @@
 [package]
 name = "diantai"
-version = "2.2.5"
+version = "2.2.6"
 description = "全球电台"
 authors = ["zzgpy1"]
 edition = "2021"

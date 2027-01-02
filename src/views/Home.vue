@@ -5,10 +5,10 @@
       <div class="page-head-inner">
         <div class="min-w-0 flex-1">
           <h1 class="title-xl truncate">
-            {{ radioStore.appMode === 'global' ? '全球电台' : '国内电台' }}
+            {{ radioStore.appMode === 'global' ? t('home.titleGlobal') : t('home.titleCn') }}
           </h1>
           <p class="text-[12px] t3 mt-[2px] truncate tnum">
-            {{ totalCount }} 个电台 · 点开即播
+            {{ t('home.subtitle', { n: totalCount }) }}
           </p>
           <div class="mt-2 flex items-center gap-1.5">
             <button
@@ -16,18 +16,18 @@
               :class="{ 'pill-on': radioStore.appMode === 'cn' }"
               @click="switchMode('cn')"
             >
-              国内
+              {{ t('home.modeCn') }}
             </button>
             <button
               class="pill pill-sm"
               :class="{ 'pill-on': radioStore.appMode === 'global' }"
               @click="switchMode('global')"
             >
-              全球
+              {{ t('home.modeGlobal') }}
             </button>
           </div>
         </div>
-        <button class="icon-btn md:hidden" title="搜索" @click="$router.push('/search')">
+        <button class="icon-btn md:hidden" :title="t('nav.search')" @click="$router.push('/search')">
           <MagnifyingGlassIcon class="w-5 h-5" />
         </button>
         <button
@@ -36,7 +36,7 @@
           @click="handleRandom"
         >
           <ArrowsRightLeftIcon class="w-4 h-4" />
-          <span>{{ randomLoading ? '获取中…' : '随机听一个' }}</span>
+          <span>{{ randomLoading ? t('home.randomGetting') : t('home.random') }}</span>
         </button>
       </div>
     </header>
@@ -46,9 +46,9 @@
       <button class="hero md:hidden flex" :disabled="randomLoading" @click="handleRandom">
         <div class="text-left">
           <div class="text-[15px] font-bold text-white leading-tight">
-            {{ randomLoading ? '正在挑选…' : '随机听一个' }}
+            {{ randomLoading ? t('home.randomPicking') : t('home.random') }}
           </div>
-          <div class="text-[12px] text-white/75 mt-[3px]">从 {{ totalCount }} 个电台里随手挑</div>
+          <div class="text-[12px] text-white/75 mt-[3px]">{{ t('home.randomSub', { n: totalCount }) }}</div>
         </div>
         <span class="hero-btn">
           <ArrowsRightLeftIcon class="w-[18px] h-[18px]" />
@@ -73,7 +73,7 @@
       <div v-else-if="error" class="card p-8 text-center mt-4">
         <ExclamationTriangleIcon class="w-9 h-9 mx-auto mb-3" style="color: var(--warn)" />
         <p class="text-[14px] t1 font-medium">{{ error }}</p>
-        <button class="btn-primary mt-4" @click="retryLoad">重试</button>
+        <button class="btn-primary mt-4" @click="retryLoad">{{ t('action.retry') }}</button>
       </div>
 
       <template v-else>
@@ -109,10 +109,10 @@
             <button
               v-if="countryExpanded"
               class="fold-more fold-more-up"
-              title="收起国家列表"
+              :title="t('home.collapseCountries')"
               @click="countryExpanded = false"
             >
-              收起国家列表
+              {{ t('home.collapseCountries') }}
               <ChevronDownIcon class="w-3.5 h-3.5 rotate-180" />
             </button>
             <div class="hscroll" :class="{ 'is-expanded': countryExpanded }">
@@ -129,10 +129,10 @@
             <button
               v-if="!countryExpanded && countryRestCount > 0"
               class="fold-more"
-              title="展开全部国家"
+              :title="t('home.expandCountries', { total: countryList.length, rest: countryRestCount })"
               @click="countryExpanded = true"
             >
-              展开全部 {{ countryList.length }} 个国家 · 还有 {{ countryRestCount }} 个
+              {{ t('home.expandCountries', { total: countryList.length, rest: countryRestCount }) }}
               <ChevronDownIcon class="w-3.5 h-3.5" />
             </button>
           </div>
@@ -151,11 +151,11 @@
             <span class="min-w-0 truncate">
               {{
                 radioStore.showHidden
-                  ? `正在显示 ${hiddenInList.length} 个无响应台`
-                  : `已自动隐藏 ${hiddenInList.length} 个无响应台`
+                  ? t('home.hiddenShowing', { n: hiddenInList.length })
+                  : t('home.hiddenAuto', { n: hiddenInList.length })
               }}
             </span>
-            <span class="hidden-bar-act">{{ radioStore.showHidden ? '收起' : '查看' }}</span>
+            <span class="hidden-bar-act">{{ radioStore.showHidden ? t('action.hide') : t('action.view') }}</span>
           </button>
 
           <button
@@ -165,26 +165,26 @@
             @click="recheckHidden"
           >
             <ArrowPathIcon class="w-[13px] h-[13px]" :class="{ spin: retryingHidden }" />
-            <span>{{ retryingHidden ? `正在重新检测 ${retryDone}/${retryTotal}…` : '重新检测这些台' }}</span>
+            <span>{{ retryingHidden ? t('home.rechecking', { done: retryDone, total: retryTotal }) : t('home.recheck') }}</span>
           </button>
 
           <div class="flex items-end justify-between mb-2.5">
             <div class="min-w-0">
               <h2 class="title-lg truncate">{{ listTitle }}</h2>
               <p class="text-[12px] t3 mt-[1px] tnum">
-                {{ listCount }}{{ isGlobalOverview ? ' 个国家和地区' : ' 个电台' }}
-                <span v-if="countryLoadingNow && currentCountry" class="opacity-70"> · 正在加载该国全部台…</span>
+                {{ isGlobalOverview ? t('home.regionCount', { n: listCount }) : t('home.stationCount', { n: listCount }) }}
+                <span v-if="countryLoadingNow && currentCountry" class="opacity-70"> {{ t('home.loadingCountry') }}</span>
                 <span
                   v-else-if="currentCategory && radioStore.allCountriesLoading"
                   class="opacity-70"
                 >
-                  · 正在补全全球台 {{ radioStore.countriesDone }}/{{ radioStore.countriesTotal }}
+                  {{ t('home.loadingAll', { done: radioStore.countriesDone, total: radioStore.countriesTotal }) }}
                 </span>
               </p>
             </div>
             <button class="refresh" :disabled="anyRefreshing" @click="refreshCurrent">
               <ArrowPathIcon class="w-[14px] h-[14px]" :class="{ spin: anyRefreshing }" />
-              <span>{{ anyRefreshing ? '刷新中' : '刷新' }}</span>
+              <span>{{ anyRefreshing ? t('home.refreshing') : t('home.refresh') }}</span>
             </button>
           </div>
 
@@ -192,7 +192,7 @@
           <template v-if="isGlobalOverview">
             <div v-if="countryGroups.length === 0" class="card p-10 text-center">
               <SignalSlashIcon class="w-8 h-8 mx-auto mb-2 t3" />
-              <p class="text-[13px] t3">暂时没有可用的境外频道</p>
+              <p class="text-[13px] t3">{{ t('home.noOverseas') }}</p>
             </div>
 
             <div v-else class="space-y-5">
@@ -200,9 +200,9 @@
                 <div class="mb-2 flex items-center justify-between gap-2">
                   <h3 class="group-title min-w-0 truncate">
                     {{ g.label }}
-                    <span class="group-count tnum">{{ g.count }} 个</span>
+                    <span class="group-count tnum">{{ t('home.groupCount', { n: g.count }) }}</span>
                   </h3>
-                  <button class="group-more shrink-0" @click="jumpCountry(g.code)">查看全部</button>
+                  <button class="group-more shrink-0" @click="jumpCountry(g.code)">{{ t('action.viewAll') }}</button>
                 </div>
                 <div class="grid items-start gap-2.5 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                   <StationCard
@@ -216,8 +216,7 @@
 
             <div v-if="groupRestCount > 0" class="mt-4">
               <button class="btn-ghost w-full !h-11" @click="loadMoreGroups">
-                再看 {{ groupRestCount > GROUP_BATCH ? GROUP_BATCH : groupRestCount }} 个国家 · 还剩 {{ groupRestCount }} 个
-                <ChevronDownIcon class="w-4 h-4 opacity-60" />
+                {{ t('home.moreGroups', { n: groupRestCount > GROUP_BATCH ? GROUP_BATCH : groupRestCount, rest: groupRestCount }) }}                <ChevronDownIcon class="w-4 h-4 opacity-60" />
               </button>
             </div>
           </template>
@@ -225,7 +224,7 @@
           <template v-else>
             <div v-if="listCount === 0" class="card p-10 text-center">
               <SignalSlashIcon class="w-8 h-8 mx-auto mb-2 t3" />
-              <p class="text-[13px] t3">这个筛选下暂时没有电台</p>
+              <p class="text-[13px] t3">{{ t('home.noMatch') }}</p>
             </div>
 
             <div v-else class="grid gap-2.5 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 items-start">
@@ -239,7 +238,7 @@
             <!-- 分批渲染：一次只挂 40 张卡，手机端不至于一开页就压满 DOM -->
             <div v-if="hasMore" class="mt-3">
               <button class="btn-ghost w-full !h-11" @click="loadMore">
-                再看 {{ restCount > PAGE_SIZE ? PAGE_SIZE : restCount }} 个 · 还剩 {{ restCount }} 个
+                {{ t('home.loadMore', { n: restCount > PAGE_SIZE ? PAGE_SIZE : restCount, rest: restCount }) }}
               </button>
             </div>
           </template>
@@ -284,48 +283,48 @@ const chinaLoading = ref(false)
 const categoryLoading = ref(false)
 const provinceLoading = ref(false)
 
-const categories = [
-  { value: '', label: '全部' },
-  { value: 'music', label: '音乐' },
-  { value: 'news', label: '新闻' },
-  { value: 'talk', label: '谈话' },
-  { value: 'sports', label: '体育' }
-]
+const categories = computed(() => [
+  { value: '', label: t('filter.all') },
+  { value: 'music', label: t('tag.music') },
+  { value: 'news', label: t('tag.news') },
+  { value: 'talk', label: t('tag.talk') },
+  { value: 'sports', label: t('tag.sports') }
+])
 
 const provinceList = [
-  { value: '', label: '全部地区' },
-  { value: '北京', label: t('province.beijing') },
-  { value: '上海', label: t('province.shanghai') },
-  { value: '广东', label: t('province.guangdong') },
-  { value: '浙江', label: t('province.zhejiang') },
-  { value: '江苏', label: t('province.jiangsu') },
-  { value: '福建', label: t('province.fujian') },
-  { value: '四川', label: t('province.sichuan') },
-  { value: '湖北', label: t('province.hubei') },
-  { value: '湖南', label: t('province.hunan') },
-  { value: '河南', label: t('province.henan') },
-  { value: '山东', label: t('province.shandong') },
-  { value: '辽宁', label: t('province.liaoning') },
-  { value: '黑龙江', label: t('province.heilongjiang') },
-  { value: '吉林', label: t('province.jilin') },
-  { value: '河北', label: t('province.hebei') },
-  { value: '山西', label: t('province.shanxi') },
-  { value: '陕西', label: t('province.shaanxi') },
-  { value: '甘肃', label: t('province.gansu') },
-  { value: '青海', label: t('province.qinghai') },
-  { value: '云南', label: t('province.yunnan') },
-  { value: '贵州', label: t('province.guizhou') },
-  { value: '安徽', label: t('province.anhui') },
-  { value: '江西', label: t('province.jiangxi') },
-  { value: '海南', label: t('province.hainan') },
-  { value: '内蒙古', label: t('province.neimenggu') },
-  { value: '新疆', label: t('province.xinjiang') },
-  { value: '西藏', label: t('province.xizang') },
-  { value: '宁夏', label: t('province.ningxia') },
-  { value: '广西', label: t('province.guangxi') },
-  { value: '台湾', label: t('province.taiwan') },
-  { value: '香港', label: t('province.hongkong') },
-  { value: '澳门', label: t('province.macau') }
+  { value: '', label: t('region.all') },
+  { value: '北京', label: t('region.beijing') },
+  { value: '上海', label: t('region.shanghai') },
+  { value: '广东', label: t('region.guangdong') },
+  { value: '浙江', label: t('region.zhejiang') },
+  { value: '江苏', label: t('region.jiangsu') },
+  { value: '福建', label: t('region.fujian') },
+  { value: '四川', label: t('region.sichuan') },
+  { value: '湖北', label: t('region.hubei') },
+  { value: '湖南', label: t('region.hunan') },
+  { value: '河南', label: t('region.henan') },
+  { value: '山东', label: t('region.shandong') },
+  { value: '辽宁', label: t('region.liaoning') },
+  { value: '黑龙江', label: t('region.heilongjiang') },
+  { value: '吉林', label: t('region.jilin') },
+  { value: '河北', label: t('region.hebei') },
+  { value: '山西', label: t('region.shanxi') },
+  { value: '陕西', label: t('region.shaanxi') },
+  { value: '甘肃', label: t('region.gansu') },
+  { value: '青海', label: t('region.qinghai') },
+  { value: '云南', label: t('region.yunnan') },
+  { value: '贵州', label: t('region.guizhou') },
+  { value: '安徽', label: t('region.anhui') },
+  { value: '江西', label: t('region.jiangxi') },
+  { value: '海南', label: t('region.hainan') },
+  { value: '内蒙古', label: t('region.neimenggu') },
+  { value: '新疆', label: t('region.xinjiang') },
+  { value: '西藏', label: t('region.xizang') },
+  { value: '宁夏', label: t('region.ningxia') },
+  { value: '广西', label: t('region.guangxi') },
+  { value: '台湾', label: t('region.taiwan') },
+  { value: '香港', label: t('region.hongkong') },
+  { value: '澳门', label: t('region.macau') }
 ]
 
 const provinces = computed(() => provinceList)
@@ -333,7 +332,7 @@ const provinces = computed(() => provinceList)
 // 全球模式的国家/地区筛选：优先用索引表（含该国总台数），索引缺失时回落到精选统计
 const countryList = computed(() => {
   if (countryIndex.length > 0) {
-    return [{ value: '', label: '全部国家', count: 0 }, ...countryIndex.map(c => ({ value: c.code, label: c.name, count: c.count }))]
+    return [{ value: '', label: t('region.allCountries'), count: 0 }, ...countryIndex.map(c => ({ value: c.code, label: c.name, count: c.count }))]
   }
   const map = new Map<string, { value: string; label: string; count: number }>()
   for (const s of globalStations) {
@@ -344,7 +343,7 @@ const countryList = computed(() => {
     map.set(code, cur)
   }
   const list = Array.from(map.values()).sort((a, b) => b.count - a.count)
-  return [{ value: '', label: '全部国家', count: globalStations.length }, ...list]
+  return [{ value: '', label: t('region.allCountries'), count: globalStations.length }, ...list]
 })
 
 /** 已从分片里拉到的国家全量数据 */
@@ -553,7 +552,7 @@ const recheckHidden = async () => {
       }
     }
     await Promise.all(Array.from({ length: Math.min(3, targets.length) }, worker))
-    toastStore.showInfo(recovered > 0 ? `${recovered} 个电台已恢复` : '这些台暂时还是连不上')
+    toastStore.showInfo(recovered > 0 ? t('toast.recovered', { n: recovered }) : t('toast.stillOffline'))
   } finally {
     retryingHidden.value = false
   }
@@ -580,12 +579,12 @@ const listTitle = computed(() => {
   if (currentCategory.value) return getCategoryLabel(currentCategory.value)
   if (currentProvince.value) return getProvinceLabel(currentProvince.value)
   if (currentCountry.value) return getCountryLabel(currentCountry.value)
-  if (isGlobalOverview.value) return '按国家浏览'
-  return radioStore.appMode === 'global' ? '全球频道' : '全部频道'
+  if (isGlobalOverview.value) return t('filter.byCountry')
+  return radioStore.appMode === 'global' ? t('filter.globalChannels') : t('filter.allChannels')
 })
 
 const getCategoryLabel = (value: string) => {
-  const found = categories.find(c => c.value === value)
+  const found = categories.value.find(c => c.value === value)
   return found ? found.label : value
 }
 
@@ -598,9 +597,9 @@ const refreshChina = async () => {
   chinaLoading.value = true
   try {
     await radioStore.loadChinaStations()
-    toastStore.showInfo('已刷新')
+    toastStore.showInfo(t('toast.refreshed'))
   } catch {
-    toastStore.showError('刷新失败')
+    toastStore.showError(t('toast.refreshFailed'))
   } finally {
     chinaLoading.value = false
   }
@@ -611,9 +610,9 @@ const refreshCategory = async () => {
   categoryLoading.value = true
   try {
     await radioStore.loadCategoryStations(currentCategory.value)
-    toastStore.showInfo(`已刷新${getCategoryLabel(currentCategory.value)}`)
+    toastStore.showInfo(`${t('toast.refreshed')} · ${getCategoryLabel(currentCategory.value)}`)
   } catch {
-    toastStore.showError('刷新失败')
+    toastStore.showError(t('toast.refreshFailed'))
   } finally {
     categoryLoading.value = false
   }
@@ -624,9 +623,9 @@ const refreshProvince = async () => {
   provinceLoading.value = true
   try {
     await radioStore.loadProvinceStations(currentProvince.value)
-    toastStore.showInfo(`已刷新${getProvinceLabel(currentProvince.value)}`)
+    toastStore.showInfo(`${t('toast.refreshed')} · ${getProvinceLabel(currentProvince.value)}`)
   } catch {
-    toastStore.showError('刷新失败')
+    toastStore.showError(t('toast.refreshFailed'))
   } finally {
     provinceLoading.value = false
   }
@@ -689,13 +688,13 @@ const handleRandom = async () => {
     if (radioStore.topStations.length > 0) {
       const random = radioStore.topStations[Math.floor(Math.random() * radioStore.topStations.length)]
       await playerStore.playStation(random)
-      toastStore.showInfo('从热门电台随机选择')
+      toastStore.showInfo(t('toast.randomFrom'))
       return
     }
-    toastStore.showError('暂无可用电台，请稍后重试')
+    toastStore.showError(t('toast.noStations'))
   } catch (err) {
     console.error('随机失败', err)
-    toastStore.showError('获取随机电台失败')
+    toastStore.showError(t('toast.randomFailedFull'))
   } finally {
     randomLoading.value = false
   }
@@ -713,7 +712,7 @@ const initData = async () => {
     await radioStore.loadChinaStations()
     error.value = null
   } catch {
-    error.value = '读取频道列表失败'
+    error.value = t('toast.channelListFailed')
   } finally {
     loading.value = false
   }
@@ -730,7 +729,7 @@ watch(
   (now, prev) => {
     if (prev > now && now >= 0 && Date.now() - lastRecoverAt > 60000) {
       lastRecoverAt = Date.now()
-      toastStore.showInfo(`${prev - now} 个电台已恢复，重新回到列表`)
+      toastStore.showInfo(t('toast.recoveredInList', { n: prev - now }))
     }
   }
 )

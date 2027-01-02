@@ -48,7 +48,7 @@
             class="btn-ghost w-full mt-2 !h-9 !text-[12.5px]"
             @click="openRelease"
           >
-            用浏览器下载（走系统网络，最稳）
+            {{ t('update.browserDownload') }}
           </button>
         </div>
       </div>
@@ -58,6 +58,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ArrowPathIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import {
   updateState,
@@ -66,6 +67,8 @@ import {
   isUpdating,
   autoCheckOnBoot
 } from '@/services/appUpdater'
+
+const { t } = useI18n()
 
 const DISMISS_KEY = 'updateDismissedVersion'
 const dismissed = ref<string>(localStorage.getItem(DISMISS_KEY) || '')
@@ -78,29 +81,33 @@ const percent = computed(() => updateState.percent)
 const mb = (n: number) => (n / 1048576).toFixed(1)
 const sizeText = computed(() => {
   const { received, total } = updateState
-  if (!received && !total) return '正在连接下载通道…'
-  if (total) return `${mb(received)} MB / ${mb(total)} MB`
-  return `已下载 ${mb(received)} MB`
+  if (!received && !total) return t('update.connecting')
+  if (total) return t('update.mbOf', { done: mb(received), total: mb(total) })
+  return t('update.mbDone', { done: mb(received) })
 })
 
 const title = computed(() => {
-  if (updateState.phase === 'error') return '更新失败'
-  if (updateState.phase === 'installing') return '安装包已就绪'
-  if (busy.value) return '正在下载更新'
-  return '发现新版本'
+  if (updateState.phase === 'error') return t('update.failed')
+  if (updateState.phase === 'installing') return t('update.ready')
+  if (busy.value) return t('update.downloading')
+  return t('update.available')
 })
 const subtitle = computed(() => {
   const v = updateState.latest?.version || ''
-  if (updateState.phase === 'error') return updateState.message || '可以到设置里重试'
-  if (updateState.phase === 'installing') return `v${v} ${updateState.message || '正在打开安装程序'}`
+  if (updateState.phase === 'error')
+    return updateState.message || t('update.retryInSettings')
+  if (updateState.phase === 'installing')
+    return `v${v} ${updateState.message || t('update.openingInstaller')}`
   if (updateState.phase === 'downloading')
-    return percent.value > 0 ? `v${v} 正在下载 ${percent.value}%` : `v${v} 正在准备下载…`
-  return `v${v} 已在应用内提供，直接下载安装`
+    return percent.value > 0
+      ? t('update.subDownloading', { v, p: percent.value })
+      : t('update.subPreparing', { v })
+  return t('update.subAvailable', { v })
 })
 const actionText = computed(() => {
-  if (updateState.phase === 'error') return '重试'
-  if (busy.value) return '下载中…'
-  return '立即更新'
+  if (updateState.phase === 'error') return t('update.retry')
+  if (busy.value) return t('update.downloadingShort')
+  return t('update.updateNow')
 })
 
 const dismiss = () => {

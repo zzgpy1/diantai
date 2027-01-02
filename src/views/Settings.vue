@@ -3,7 +3,7 @@
     <header class="page-head">
       <div class="page-head-inner">
         <BackButton />
-        <h1 class="title-lg flex-1 truncate">设置</h1>
+        <h1 class="title-lg flex-1 truncate">{{ t('settings.title') }}</h1>
       </div>
     </header>
 
@@ -11,12 +11,12 @@
       <div class="settings-wrap">
         <!-- 外观 -->
         <div>
-          <div class="set-group-label">外观</div>
+          <div class="set-group-label">{{ t('settings.appearance') }}</div>
           <div class="set-group">
             <div class="set-row">
               <div>
-                <h3 class="set-title">主题</h3>
-                <p class="set-sub">{{ isDark ? '深色模式' : '浅色模式' }}</p>
+                <h3 class="set-title">{{ t('settings.theme') }}</h3>
+                <p class="set-sub">{{ isDark ? t('action.darkMode') : t('action.lightMode') }}</p>
               </div>
               <div class="seg">
                 <button
@@ -25,18 +25,18 @@
                   @click="setTheme('light')"
                 >
                   <SunIcon class="w-[15px] h-[15px]" />
-                  浅色
+                  {{ t('settings.themeLight') }}
                 </button>
                 <button class="seg-btn" :class="{ 'seg-on': isDark }" @click="setTheme('dark')">
                   <MoonIcon class="w-[15px] h-[15px]" />
-                  深色
+                  {{ t('settings.themeDark') }}
                 </button>
               </div>
             </div>
 
             <div class="set-row">
               <div>
-                <h3 class="set-title">语言</h3>
+                <h3 class="set-title">{{ t('settings.language') }}</h3>
                 <p class="set-sub">{{ currentLanguageName }}</p>
               </div>
               <div class="seg">
@@ -45,14 +45,14 @@
                   :class="{ 'seg-on': language === 'zh' }"
                   @click="changeLanguage('zh')"
                 >
-                  中文
+                  {{ t('settings.langZh') }}
                 </button>
                 <button
                   class="seg-btn"
                   :class="{ 'seg-on': language === 'en' }"
                   @click="changeLanguage('en')"
                 >
-                  EN
+                  {{ t('settings.langEn') }}
                 </button>
               </div>
             </div>
@@ -61,11 +61,11 @@
 
         <!-- 播放 -->
         <div>
-          <div class="set-group-label">播放</div>
+          <div class="set-group-label">{{ t('settings.playback') }}</div>
           <div class="set-group">
             <div class="set-row">
               <div class="min-w-0">
-                <h3 class="set-title">音量</h3>
+                <h3 class="set-title">{{ t('settings.volume') }}</h3>
                 <p class="set-sub tnum">{{ Math.round(volume * 100) }}%</p>
               </div>
               <div class="vol-ctrl">
@@ -87,8 +87,8 @@
 
             <div class="set-row">
               <div>
-                <h3 class="set-title">自动连播</h3>
-                <p class="set-sub">一个台断了自动换下一个</p>
+                <h3 class="set-title">{{ t('settings.autoPlayNext') }}</h3>
+                <p class="set-sub">{{ t('settings.autoPlayNextHint') }}</p>
               </div>
               <button
                 class="switch"
@@ -105,15 +105,15 @@
 
         <!-- 关于 -->
         <div>
-          <div class="set-group-label">关于</div>
+          <div class="set-group-label">{{ t('settings.about') }}</div>
           <div class="set-group">
             <div class="set-row">
-              <span class="set-title">版本</span>
+              <span class="set-title">{{ t('settings.version') }}</span>
               <span class="text-[13px] t2 tnum">v{{ appVersion }}</span>
             </div>
             <div class="set-row">
               <div class="min-w-0">
-                <h3 class="set-title">检查更新</h3>
+                <h3 class="set-title">{{ t('settings.checkUpdate') }}</h3>
                 <p class="set-sub">{{ updateHint }}</p>
                 <div v-if="updating" class="mt-2 w-40 max-w-full">
                   <div class="h-1 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/15">
@@ -135,8 +135,8 @@
             </div>
             <div v-if="isDesktop" class="set-row">
               <div class="min-w-0">
-                <h3 class="set-title">下载代理</h3>
-                <p class="set-sub">直连 GitHub 慢就填自己的代理，留空走公共中转</p>
+                <h3 class="set-title">{{ t('settings.proxy') }}</h3>
+                <p class="set-sub">{{ t('settings.proxyHint') }}</p>
               </div>
               <input
                 v-model="proxyInput"
@@ -148,12 +148,12 @@
               />
             </div>
             <div class="set-row">
-              <span class="set-title">运行环境</span>
+              <span class="set-title">{{ t('settings.runningOn') }}</span>
               <span class="text-[13px] t2">{{ deviceType }}</span>
             </div>
             <div class="set-row">
-              <span class="set-title">音源</span>
-              <span class="text-[13px] t2">国内官方 CDN</span>
+              <span class="set-title">{{ t('settings.source') }}</span>
+              <span class="text-[13px] t2">{{ t('settings.sourceCdn') }}</span>
             </div>
             <a
               class="set-row"
@@ -161,14 +161,14 @@
               target="_blank"
               rel="noopener noreferrer"
             >
-              <span class="set-title">项目主页</span>
+              <span class="set-title">{{ t('settings.projectHome') }}</span>
               <span class="flex items-center gap-1 text-[13px]" style="color: var(--brand)">
                 zzgpy1/diantai
                 <ArrowTopRightOnSquareIcon class="w-[14px] h-[14px]" />
               </span>
             </a>
             <div class="set-row">
-              <span class="text-[12px] t3">© {{ currentYear }} 全球电台 · 仅用于个人收听</span>
+              <span class="text-[12px] t3">{{ t('settings.copyright', { year: currentYear }) }}</span>
             </div>
           </div>
         </div>
@@ -204,7 +204,7 @@ import {
 } from '@/services/appUpdater'
 import { useToastStore } from '@/stores/toast'
 
-const { locale } = useI18n()
+const { t, locale } = useI18n()
 const settingsStore = useSettingsStore()
 const playerStore = usePlayerStore()
 
@@ -223,7 +223,7 @@ const saveProxy = () => {
   if (before === next) return
   setUpdateProxy(next)
   proxyInput.value = next
-  toastStore.showInfo(next ? '下载代理已保存，下次更新走代理' : '已清空下载代理')
+  toastStore.showInfo(next ? t('settings.proxySaved') : t('settings.proxyCleared'))
 }
 
 // ---- 检查更新（三端统一走 appUpdater）----
@@ -235,35 +235,35 @@ const pct = computed(() => updateState.percent)
 const updateHint = computed(() => {
   switch (updateState.phase) {
     case 'checking':
-      return '正在检查更新…'
+      return t('settings.checkingHint')
     case 'available':
-      return `发现新版本 v${updateState.latest?.version}，点右边直接装`
+      return t('settings.foundNew', { v: updateState.latest?.version ?? '' })
     case 'downloading':
       return updateState.percent
-        ? `正在下载 ${updateState.percent}%`
-        : '正在下载，请稍候…'
+        ? t('settings.downloadingPct', { p: updateState.percent })
+        : t('settings.downloadingHint')
     case 'installing':
-      return updateState.message || '正在打开安装程序…'
+      return updateState.message || t('settings.installingHint')
     case 'latest':
-      return `已是最新版本 v${updateState.current}`
+      return t('settings.latest', { v: updateState.current ?? '' })
     case 'error':
-      return updateState.message || '检查失败，请稍后重试'
+      return updateState.message || t('settings.checkFailed')
     default:
-      return '应用内直接下载并安装，不用再去网页翻 Release'
+      return t('settings.updateHint')
   }
 })
 const updateBtnText = computed(() => {
   switch (updateState.phase) {
     case 'checking':
-      return '检查中'
+      return t('settings.checking')
     case 'downloading':
-      return '下载中'
+      return t('settings.downloading')
     case 'installing':
-      return '安装中'
+      return t('settings.installing')
     case 'available':
-      return '立即更新'
+      return t('settings.updateNow')
     default:
-      return '检查'
+      return t('settings.check')
   }
 })
 
@@ -272,7 +272,7 @@ const onUpdateClick = async () => {
   if (updateState.phase === 'available' || updateState.phase === 'downloaded') {
     const ok = await startUpdate()
     if (ok && updateState.phase === 'installing') {
-      toastStore.showInfo('应用即将自动退出并开始安装，装完重新打开即可')
+      toastStore.showInfo(t('settings.installSoon'))
     }
     return
   }
@@ -282,9 +282,9 @@ const onUpdateClick = async () => {
     return
   }
   if (st.phase === 'available') {
-    toastStore.showInfo(`发现新版本 v${st.latest?.version}`)
+    toastStore.showInfo(t('settings.foundToast', { v: st.latest?.version ?? '' }))
   } else if (st.phase === 'latest') {
-    toastStore.showInfo('当前已是最新版本')
+    toastStore.showInfo(t('settings.latestToast'))
   }
 }
 
@@ -292,12 +292,14 @@ const isDark = computed(() => settingsStore.theme === 'dark')
 
 const deviceType = computed(() => {
   const plat = platform.getPlatform()
-  if (plat === 'electron') return '电脑端'
-  if (plat === 'capacitor') return 'Android'
-  return '网页'
+  if (plat === 'electron') return t('settings.deviceDesktop')
+  if (plat === 'capacitor') return t('settings.deviceAndroid')
+  return t('settings.deviceWeb')
 })
 
-const currentLanguageName = computed(() => (language.value === 'zh' ? '简体中文' : 'English'))
+const currentLanguageName = computed(() =>
+  language.value === 'zh' ? t('settings.langNameZh') : t('settings.langNameEn')
+)
 
 const setTheme = (mode: 'light' | 'dark') => settingsStore.setTheme(mode)
 

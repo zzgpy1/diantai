@@ -87,8 +87,20 @@ async fn get_version(app: AppHandle) -> String {
 
 #[tauri::command]
 async fn fetch_latest_release(proxy: Option<String>) -> Option<serde_json::Value> {
-    let client = http_client(15, proxy.as_deref())?;
+    // 和下载一样：中转走直连、GitHub 官方 API 才走代理，别让中转白白多绕一层代理
+    let proxy_url = proxy
+        .as_deref()
+        .map(str::trim)
+        .filter(|p| !p.is_empty());
+    let direct = http_client(15, None)?;
+    let proxied = proxy_url.and_then(|p| http_client(15, Some(p)));
     for url in api_urls() {
+        let is_gh = url.contains("github.com") || url.contains("githubusercontent.com");
+        let client = if is_gh {
+            proxied.as_ref().unwrap_or(&direct)
+        } else {
+            &direct
+        };
         if let Ok(resp) = client
             .get(&url)
             .header("Accept", "application/vnd.github.v3+json")
@@ -120,7 +132,15 @@ async fn download_update(
             error: "没有可用的下载地址".into(),
         };
     }
-    let client = match http_client(1800, proxy.as_deref()) {
+    // 两条 client 分开：直连一条、带代理一条。
+    // 公共中转（gh-proxy / ghproxy）本身国内就能直连，再套一层代理等于多绕一圈、反而更慢；
+    // 只有 GitHub 官方域名在有代理时才该走代理。以前所有通道共用一条 client，
+    // 填了代理后连中转也被塞进代理，这就是「填了代理还是慢」的根因。
+    let proxy_url = proxy
+        .as_deref()
+        .map(str::trim)
+        .filter(|p| !p.is_empty());
+    let direct = match http_client(900, None) {
         Some(c) => c,
         None => {
             return DownloadResult {
@@ -129,14 +149,76 @@ async fn download_update(
             }
         }
     };
+    let proxied = proxy_url.and_then(|p| http_client(900, Some(p)));
+    let pick_client = |url: &str| -> reqwest::Client {
+        let is_gh = url.contains("github.com") || url.contains("githubusercontent.com");
+        if is_gh {
+            proxied.clone().unwrap_or_else(|| direct.clone())
+        } else {
+            direct.clone()
+        }
+    };
+
+    // 并发探针：每条通道各试拉 512KB 并计时，按实测速度排序，正式下载先走最快的那条。
+    // 这样既不用按固定顺序白等直连通道，也不用一条条试错。
+    let mut probed: Vec<(usize, f64)> = {
+        let mut tasks = Vec::new();
+        for (i, url) in urls.iter().enumerate() {
+            let client = pick_client(url);
+            let target = url.clone();
+            tasks.push(async move {
+                let started = Instant::now();
+                let attempt = tokio::time::timeout(Duration::from_secs(8), async move {
+                    let resp = client
+                        .get(&target)
+                        .header("Range", "bytes=0-524287")
+                        .header("Accept-Encoding", "identity")
+                        .send()
+                        .await
+                        .ok()?;
+                    if !resp.status().is_success() {
+                        return None;
+                    }
+                    let mut stream = resp.bytes_stream();
+                    let mut n: u64 = 0;
+                    while let Ok(Some(Ok(chunk))) =
+                        tokio::time::timeout(Duration::from_secs(4), stream.next()).await
+                    {
+                        n += chunk.len() as u64;
+                        if n >= 512 * 1024 {
+                            break;
+                        }
+                    }
+                    if n == 0 {
+                        None
+                    } else {
+                        Some(n)
+                    }
+                })
+                .await
+                .ok()
+                .flatten();
+                match attempt {
+                    Some(n) => (i, n as f64 / started.elapsed().as_secs_f64().max(0.05)),
+                    None => (i, 0.0),
+                }
+            });
+        }
+        futures_util::future::join_all(tasks).await
+    };
+    probed.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+    let order: Vec<usize> = probed.iter().map(|(i, _)| *i).collect();
+
     let dest: PathBuf = std::env::temp_dir().join(sanitize_name(&file_name));
     let _ = fs::remove_file(&dest);
 
     let mut last_error = String::from("所有下载通道均失败");
 
-    for url in urls.iter() {
-        // 卡在握手/首字节是 GitHub 直连在国内最常见的表现，12 秒拿不到响应就换下一个通道
-        let resp = match tokio::time::timeout(Duration::from_secs(12), client.get(url).send()).await
+    for idx in order {
+        let url = &urls[idx];
+        let client = pick_client(url);
+        // 探针已经挑过一轮，正式下载这边首包给 8 秒够了，卡住就直接换下一条
+        let resp = match tokio::time::timeout(Duration::from_secs(8), client.get(url).send()).await
         {
             Ok(Ok(r)) => r,
             Ok(Err(e)) => {
@@ -168,9 +250,11 @@ async fn download_update(
         let mut broken = false;
         let mut slow = false;
         let mut speed_checked = false;
+        let mut last_rate_check = Instant::now();
+        let mut rate_base = (0u64, Instant::now());
         loop {
-            // 单次读取 10 秒没数据＝这条连接已经僵了
-            let next = tokio::time::timeout(Duration::from_secs(10), stream.next()).await;
+            // 单次读取 8 秒没数据＝这条连接已经僵了
+            let next = tokio::time::timeout(Duration::from_secs(8), stream.next()).await;
             let chunk = match next {
                 Ok(Some(Ok(bytes))) => bytes,
                 Ok(Some(Err(e))) => {
@@ -204,14 +288,28 @@ async fn download_update(
                     "total": if total > 0 { total } else { got }
                 }),
             );
-            // 前 6 秒还不到 40KB，说明这条通道被限速了，别在这耗着，换下一个
-            if !speed_checked && started.elapsed() >= Duration::from_secs(6) {
+            // 3 秒还不到 60KB，说明这条通道被限速了，别在这耗着，换下一条
+            if !speed_checked && total > 1024 * 1024 && started.elapsed() >= Duration::from_secs(3)
+            {
                 speed_checked = true;
-                if got < 40 * 1024 && total > 1024 * 1024 {
-                    last_error = format!("通道太慢（6 秒只收到 {} KB）", got / 1024);
+                if got < 60 * 1024 {
+                    last_error = format!("通道太慢（3 秒只收到 {} KB）", got / 1024);
                     slow = true;
                     break;
                 }
+            }
+            // 起步之后持续低于 30KB/s 也算慢（有的通道前 3 秒快、随后被掐带宽）
+            if total > 8 * 1024 * 1024 && last_rate_check.elapsed() >= Duration::from_secs(10) {
+                let (base_bytes, base_at) = rate_base;
+                let secs = base_at.elapsed().as_secs_f64().max(0.05);
+                let rate = (got.saturating_sub(base_bytes)) as f64 / secs;
+                if rate < 30.0 * 1024.0 {
+                    last_error = format!("通道速度掉到 {:.0} KB/s", rate / 1024.0);
+                    slow = true;
+                    break;
+                }
+                rate_base = (got, Instant::now());
+                last_rate_check = Instant::now();
             }
         }
         drop(file);

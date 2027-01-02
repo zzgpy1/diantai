@@ -23,7 +23,7 @@ const API_URLS = [GH_API, MIRROR_API]
  * Release 资产下载的中转前缀（顺序即优先级）。
  * GitHub 直链在国内常常连不上，走这些中转就不用开代理。
  */
-export const GH_MIRRORS = ['https://gh-proxy.com/', 'https://ghproxy.net/']
+export const GH_MIRRORS = ['https://gh-proxy.com/', 'https://ghproxy.net/', 'https://ghfast.top/']
 
 /**
  * 把一个 GitHub 直链展开成「各中转 + 直连」的候选列表（去重，保持顺序）。

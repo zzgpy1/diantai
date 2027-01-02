@@ -2,14 +2,14 @@
   <div class="set-row">
     <!-- 设置页里的一行：与其它设置项同一口径 -->
     <div class="min-w-0">
-      <h3 class="set-title">睡眠定时</h3>
+      <h3 class="set-title">{{ t('settings.sleepTimer') }}</h3>
       <p class="set-sub tnum" :style="hasActiveTimer ? 'color: var(--brand)' : ''">
-        {{ hasActiveTimer ? '剩余 ' + remainingText : '未设置' }}
+        {{ hasActiveTimer ? t('sleep.remaining', { time: remainingText }) : t('settings.notSet') }}
       </p>
     </div>
     <button class="pill" @click="showDialog = true">
       <ClockIcon class="w-[14px] h-[14px]" />
-      {{ hasActiveTimer ? '修改' : '设置' }}
+      {{ hasActiveTimer ? t('sleep.change') : t('settings.set') }}
     </button>
 
     <!-- 弹层 -->
@@ -22,7 +22,7 @@
       >
         <div class="sheet card w-full md:max-w-[380px] p-5">
           <div class="flex items-center justify-between mb-4">
-            <h3 class="title-lg">睡眠定时</h3>
+            <h3 class="title-lg">{{ t('settings.sleepTimer') }}</h3>
             <button class="icon-btn" @click="showDialog = false">
               <XMarkIcon class="w-[18px] h-[18px]" />
             </button>
@@ -33,7 +33,7 @@
             class="flex items-center justify-between px-3 py-2.5 rounded-[12px] mb-4"
             style="background: var(--brand-weak)"
           >
-            <span class="text-[13px] font-medium" style="color: var(--brand)">计时中</span>
+            <span class="text-[13px] font-medium" style="color: var(--brand)">{{ t('sleep.timerActive') }}</span>
             <span class="text-[13px] font-semibold tnum" style="color: var(--brand)">{{ remainingText }}</span>
           </div>
 
@@ -45,7 +45,7 @@
               @click="setTimer(opt)"
             >
               <span class="text-[17px] font-semibold tnum t1">{{ opt }}</span>
-              <span class="text-[10px] t3">分钟</span>
+              <span class="text-[10px] t3">{{ t('sleep.minutes') }}</span>
             </button>
           </div>
 
@@ -55,7 +55,7 @@
               type="number"
               min="1"
               max="480"
-              placeholder="自定义分钟"
+              :placeholder="t('sleep.customPlaceholder')"
               class="flex-1 h-11 px-3 rounded-[12px] text-[14px] outline-none"
               style="background: var(--card-2); border: 1px solid var(--line); color: var(--text)"
             />
@@ -64,7 +64,7 @@
               :disabled="!customMinutes || customMinutes < 1"
               @click="setTimer(customMinutes)"
             >
-              开始
+              {{ t('sleep.start') }}
             </button>
           </div>
 
@@ -74,7 +74,7 @@
             style="color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent)"
             @click="cancelTimer"
           >
-            取消定时
+            {{ t('sleep.cancel') }}
           </button>
         </div>
       </div>
@@ -84,10 +84,12 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { usePlayerStore } from '@/stores/player'
 import { XMarkIcon, ClockIcon } from '@heroicons/vue/24/outline'
 
 const playerStore = usePlayerStore()
+const { t } = useI18n()
 const showDialog = ref(false)
 const customMinutes = ref(30)
 

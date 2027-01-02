@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "全球电台",
-  "version": "2.2.5",
+  "version": "2.2.6",
   "identifier": "com.chinaradio.app",
   "build": {
     "frontendDist": "../dist"

@@ -3,14 +3,14 @@
     <header class="page-head">
       <div class="page-head-inner">
         <BackButton />
-        <h1 class="title-lg flex-1 truncate">我的收藏</h1>
+        <h1 class="title-lg flex-1 truncate">{{ t('favorites.title') }}</h1>
         <button
           v-if="favorites.length > 0"
           class="text-[13px] font-medium"
           style="color: var(--danger)"
           @click="clearAll"
         >
-          清空
+          {{ t('action.clearAll') }}
         </button>
       </div>
     </header>
@@ -21,13 +21,13 @@
         <div class="empty-icon">
           <HeartIcon class="w-8 h-8" />
         </div>
-        <h3 class="text-[15px] font-semibold t1 mt-4">还没有收藏</h3>
-        <p class="text-[12.5px] t3 mt-1.5">听到喜欢的台，点一下心形就在这了</p>
-        <router-link to="/" class="btn-primary mt-5">去听电台</router-link>
+        <h3 class="text-[15px] font-semibold t1 mt-4">{{ t('favorites.empty') }}</h3>
+        <p class="text-[12.5px] t3 mt-1.5">{{ t('favorites.emptyHint') }}</p>
+        <router-link to="/" class="btn-primary mt-5">{{ t('favorites.goListen') }}</router-link>
       </div>
 
       <template v-else>
-        <p class="text-[12px] t3 mb-2.5 tnum">{{ favorites.length }} 个电台</p>
+        <p class="text-[12px] t3 mb-2.5 tnum">{{ t('home.stationCount', { n: favorites.length }) }}</p>
         <div class="grid gap-2.5 md:grid-cols-2">
           <StationCard
             v-for="fav in favorites"
@@ -42,6 +42,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useFavoritesStore } from '@/stores/favorites'
 import { useToastStore } from '@/stores/toast'
 import type { RadioStation, FavoriteStation } from '@/types/radio'
@@ -51,6 +52,7 @@ import { HeartIcon } from '@heroicons/vue/24/outline'
 
 const favoritesStore = useFavoritesStore()
 const toastStore = useToastStore()
+const { t } = useI18n()
 
 const favorites = computed(() => favoritesStore.favorites)
 
@@ -81,9 +83,9 @@ const convertToStation = (fav: FavoriteStation): RadioStation => {
 }
 
 const clearAll = () => {
-  if (confirm('确定要清空所有收藏吗？')) {
+  if (confirm(t('favorites.confirmClear'))) {
     favoritesStore.clearFavorites()
-    toastStore.showInfo('已清空收藏')
+    toastStore.showInfo(t('favorites.cleared'))
   }
 }
 </script>

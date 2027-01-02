@@ -3,14 +3,14 @@
     <header class="page-head">
       <div class="page-head-inner">
         <BackButton />
-        <h1 class="title-lg flex-1 truncate">收听足迹</h1>
+        <h1 class="title-lg flex-1 truncate">{{ t('history.title') }}</h1>
         <button
           v-if="history.length > 0"
           class="text-[13px] font-medium"
           style="color: var(--danger)"
           @click="clearAll"
         >
-          清空
+          {{ t('action.clearAll') }}
         </button>
       </div>
     </header>
@@ -20,9 +20,9 @@
         <div class="empty-icon">
           <ClockIcon class="w-8 h-8" />
         </div>
-        <h3 class="text-[15px] font-semibold t1 mt-4">还没有听过的记录</h3>
-        <p class="text-[12.5px] t3 mt-1.5">听过的电台会按日期记在这里</p>
-        <router-link to="/" class="btn-primary mt-5">去听电台</router-link>
+        <h3 class="text-[15px] font-semibold t1 mt-4">{{ t('history.empty') }}</h3>
+        <p class="text-[12.5px] t3 mt-1.5">{{ t('history.emptyHint') }}</p>
+        <router-link to="/" class="btn-primary mt-5">{{ t('history.goListen') }}</router-link>
       </div>
 
       <template v-else>
@@ -47,6 +47,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useHistoryStore } from '@/stores/history'
 import { useToastStore } from '@/stores/toast'
 import BackButton from '@/components/common/BackButton.vue'
@@ -55,6 +56,7 @@ import { ClockIcon } from '@heroicons/vue/24/outline'
 
 const historyStore = useHistoryStore()
 const toastStore = useToastStore()
+const { t, locale } = useI18n()
 
 const history = computed(() => historyStore.history)
 
@@ -66,12 +68,12 @@ const groupedHistory = computed(() => {
 
   for (const item of history.value) {
     const date = new Date(item.timestamp)
-    let label = date.toLocaleDateString('zh-CN')
+    let label = date.toLocaleDateString(locale.value === 'en' ? 'en-US' : 'zh-CN')
 
     if (date.toDateString() === today.toDateString()) {
-      label = '今天'
+      label = t('history.today')
     } else if (date.toDateString() === yesterday.toDateString()) {
-      label = '昨天'
+      label = t('history.yesterday')
     }
 
     const existing = groups.find(g => g.date === label)
@@ -86,9 +88,9 @@ const groupedHistory = computed(() => {
 })
 
 const clearAll = () => {
-  if (confirm('确定要清空所有历史记录吗？')) {
+  if (confirm(t('history.confirmClear'))) {
     historyStore.clearHistory()
-    toastStore.showInfo('已清空历史记录')
+    toastStore.showInfo(t('history.cleared'))
   }
 }
 </script>

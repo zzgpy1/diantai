@@ -20,7 +20,9 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import {
   HomeIcon,
   MagnifyingGlassIcon,
@@ -30,14 +32,15 @@ import {
 } from '@heroicons/vue/24/outline'
 
 const route = useRoute()
+const { t } = useI18n()
 
-const navItems = [
-  { path: '/', label: '首页', icon: HomeIcon },
-  { path: '/search', label: '搜索', icon: MagnifyingGlassIcon },
-  { path: '/favorites', label: '收藏', icon: HeartIcon },
-  { path: '/history', label: '足迹', icon: ClockIcon },
-  { path: '/settings', label: '设置', icon: Cog6ToothIcon }
-]
+const navItems = computed(() => [
+  { path: '/', label: t('nav.home'), icon: HomeIcon },
+  { path: '/search', label: t('nav.search'), icon: MagnifyingGlassIcon },
+  { path: '/favorites', label: t('nav.favorites'), icon: HeartIcon },
+  { path: '/history', label: t('nav.history'), icon: ClockIcon },
+  { path: '/settings', label: t('nav.settings'), icon: Cog6ToothIcon }
+])
 
 const isActive = (path: string) => {
   if (path === '/') return route.path === '/' || route.path.startsWith('/station')
